@@ -1,0 +1,145 @@
+/**
+ * Cloudflare Worker:
+ * - GET  /api/config  (and /config.json) -> returns current WhatsApp config from KV
+ * - POST /api/config  -> updates WhatsApp config in KV (authenticated via API_SECRET)
+ * - All other routes  -> serves static assets (index.html, etc.)
+ */
+
+const DEFAULT_CONFIG = {
+  phoneNumber: "1234567890",
+  defaultMessage: "Hi, I saw your ad and would like to connect.",
+};
+
+const KV_KEY = "whatsapp_config";
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, x-api-key",
+    },
+  });
+}
+
+function validatePhone(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) {
+    return { ok: false, error: "Missing phoneNumber." };
+  }
+  if (digits.startsWith("0")) {
+    return {
+      ok: false,
+      error: "Number must include country code without leading 0s (e.g. 923001234567).",
+    };
+  }
+  if (digits.length < 8 || digits.length > 15) {
+    return {
+      ok: false,
+      error: "Invalid number length. Include country code + number (8-15 digits).",
+    };
+  }
+  return { ok: true, digits };
+}
+
+async function readConfig(env) {
+  if (env.CONFIG_KV) {
+    const raw = await env.CONFIG_KV.get(KV_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        return {
+          phoneNumber: String(parsed.phoneNumber || DEFAULT_CONFIG.phoneNumber),
+          defaultMessage: String(parsed.defaultMessage ?? DEFAULT_CONFIG.defaultMessage),
+        };
+      } catch (_) {
+        // Fallback to default on malformed JSON
+      }
+    }
+  }
+  return { ...DEFAULT_CONFIG };
+}
+
+function isAuthorized(request, env) {
+  const secret = (env.API_SECRET || "").trim();
+  if (!secret) return false;
+  const authHeader = request.headers.get("Authorization") || "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const apiKey = (request.headers.get("x-api-key") || "").trim();
+  return bearer === secret || apiKey === secret;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS" && url.pathname === "/api/config") {
+      return jsonResponse({ ok: true }, 204);
+    }
+
+    if (url.pathname === "/api/config" || url.pathname === "/config.json") {
+      if (request.method === "GET") {
+        const cfg = await readConfig(env);
+        return jsonResponse(cfg, 200);
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/config") {
+        if (!env.API_SECRET) {
+          return jsonResponse(
+            { ok: false, error: "Server API_SECRET is not configured in Worker secrets." },
+            500
+          );
+        }
+        if (!isAuthorized(request, env)) {
+          return jsonResponse({ ok: false, error: "Unauthorized." }, 401);
+        }
+        if (!env.CONFIG_KV) {
+          return jsonResponse(
+            { ok: false, error: "CONFIG_KV namespace is not bound to this Worker." },
+            500
+          );
+        }
+
+        let body;
+        try {
+          body = await request.json();
+        } catch (_) {
+          return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
+        }
+
+        const current = await readConfig(env);
+        const next = { ...current };
+
+        if (body.phoneNumber !== undefined) {
+          const check = validatePhone(body.phoneNumber);
+          if (!check.ok) {
+            return jsonResponse({ ok: false, error: check.error }, 400);
+          }
+          next.phoneNumber = check.digits;
+        }
+
+        if (body.defaultMessage !== undefined) {
+          next.defaultMessage = String(body.defaultMessage).trim();
+        }
+
+        await env.CONFIG_KV.put(KV_KEY, JSON.stringify(next));
+        const waLink = next.defaultMessage
+          ? `https://wa.me/${next.phoneNumber}?text=${encodeURIComponent(next.defaultMessage)}`
+          : `https://wa.me/${next.phoneNumber}`;
+
+        return jsonResponse({ ok: true, config: next, waLink }, 200);
+      }
+
+      return jsonResponse({ ok: false, error: "Method not allowed." }, 405);
+    }
+
+    // Serve static landing page assets
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response("Not Found", { status: 404 });
+  },
+};
