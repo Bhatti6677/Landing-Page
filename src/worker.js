@@ -97,8 +97,28 @@ function isAuthorized(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Telegram webhook proxy: returns HTTP 200 OK immediately so Telegram never sees GAS 302 Found
+    if (url.pathname === "/api/telegram" && request.method === "POST") {
+      const bodyText = await request.text();
+      const scriptUrl = (env.APPS_SCRIPT_URL || APPS_SCRIPT_URL || "").trim();
+      if (scriptUrl) {
+        const forward = fetch(scriptUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: bodyText,
+          redirect: "manual",
+        }).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") {
+          ctx.waitUntil(forward);
+        } else {
+          await forward;
+        }
+      }
+      return new Response("ok", { status: 200 });
+    }
 
     if (request.method === "OPTIONS" && url.pathname === "/api/config") {
       return jsonResponse({ ok: true }, 204);
