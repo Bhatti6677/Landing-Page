@@ -1,9 +1,12 @@
 /**
  * Cloudflare Worker:
- * - GET  /api/config  (and /config.json) -> returns current WhatsApp config from KV
+ * - GET  /api/config  (and /config.json) -> fetches live WhatsApp config from Google Apps Script (or KV fallback)
  * - POST /api/config  -> updates WhatsApp config in KV (authenticated via API_SECRET)
  * - All other routes  -> serves static assets (index.html, etc.)
  */
+
+const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec";
 
 const DEFAULT_CONFIG = {
   phoneNumber: "1234567890",
@@ -46,6 +49,27 @@ function validatePhone(raw) {
 }
 
 async function readConfig(env) {
+  const scriptUrl = (env.APPS_SCRIPT_URL || APPS_SCRIPT_URL || "").trim();
+  if (scriptUrl) {
+    try {
+      const res = await fetch(scriptUrl + "?t=" + Date.now(), {
+        redirect: "follow",
+        headers: { Accept: "application/json" },
+      });
+      if (res.ok) {
+        const parsed = await res.json();
+        if (parsed && parsed.phoneNumber) {
+          return {
+            phoneNumber: String(parsed.phoneNumber).replace(/\D/g, "") || DEFAULT_CONFIG.phoneNumber,
+            defaultMessage: String(parsed.defaultMessage ?? DEFAULT_CONFIG.defaultMessage),
+          };
+        }
+      }
+    } catch (_) {
+      // Fall through to KV or default config
+    }
+  }
+
   if (env.CONFIG_KV) {
     const raw = await env.CONFIG_KV.get(KV_KEY);
     if (raw) {
