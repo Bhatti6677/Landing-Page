@@ -3,5 +3,7 @@
 .assetsignore
 wrangler.jsonc
 telegram_bot.py
+google_apps_script.js
+src/
 __pycache__/
 *.tmp

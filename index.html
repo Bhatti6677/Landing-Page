@@ -304,7 +304,7 @@
 
       applyWhatsAppConfig(WHATSAPP_CONFIG);
 
-      fetch("/config.json?t=" + Date.now(), { cache: "no-store" })
+      fetch("/api/config?t=" + Date.now(), { cache: "no-store" })
         .then(function (res) {
           if (!res.ok) throw new Error("Config fetch failed");
           return res.json();
@@ -313,7 +313,7 @@
           applyWhatsAppConfig(data);
         })
         .catch(function () {
-          // Keep fallback WHATSAPP_CONFIG if config.json is unavailable
+          // Keep fallback WHATSAPP_CONFIG if /api/config is unavailable
         });
 
       // =========================================================
