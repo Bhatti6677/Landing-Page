@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#02050D" />
+  <title>Chat on WhatsApp</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background-color: #02050D;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Full-viewport WebGL canvas */
+    #metaballs-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Hidden no-WebGL fallback panel behind the canvas */
+    #webgl-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 35% 40%, rgba(41, 133, 250, 0.28), transparent 52%),
+        radial-gradient(circle at 68% 62%, rgba(179, 240, 255, 0.16), transparent 46%),
+        #02050D;
+    }
+
+    #webgl-fallback.is-visible {
+      display: flex;
+    }
+
+    /* Minimal floating CTA layer — no surrounding page chrome */
+    .cta-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+
+    .whatsapp-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-height: 56px;
+      padding: 14px 30px;
+      border-radius: 9999px;
+      border: 1px solid rgba(179, 240, 255, 0.35);
+      background: rgba(2, 5, 13, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #B3F0FF;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      box-shadow:
+        0 0 28px rgba(41, 133, 250, 0.28),
+        inset 0 1px 0 rgba(179, 240, 255, 0.18);
+      transition:
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms ease,
+        background-color 180ms ease,
+        box-shadow 180ms ease,
+        color 180ms ease;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .whatsapp-btn:hover,
+    .whatsapp-btn:focus-visible {
+      transform: translateY(-2px) scale(1.02);
+      border-color: rgba(179, 240, 255, 0.78);
+      background: rgba(41, 133, 250, 0.22);
+      color: #ffffff;
+      box-shadow:
+        0 0 38px rgba(41, 133, 250, 0.52),
+        0 0 14px rgba(179, 240, 255, 0.35),
+        inset 0 1px 0 rgba(179, 240, 255, 0.35);
+      outline: none;
+    }
+
+    .whatsapp-btn:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    .whatsapp-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      fill: #25D366;
+      filter: drop-shadow(0 0 8px rgba(37, 211, 102, 0.45));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .whatsapp-btn {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Hidden fallback shown only if WebGL context creation fails -->
+  <div id="webgl-fallback" aria-hidden="true"></div>
+
+  <!-- Full-bleed WebGL Metaballs shader canvas -->
+  <canvas id="metaballs-canvas" aria-hidden="true"></canvas>
+
+  <!-- Direct WhatsApp CTA for ad traffic -->
+  <main class="cta-layer">
+    <a
+      id="whatsapp-link"
+      class="whatsapp-btn"
+      href="https://wa.me/1234567890?text=Hi%2C%20I%20saw%20your%20ad%20and%20would%20like%20to%20connect."
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Chat with us on WhatsApp"
+    >
+      <svg class="whatsapp-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16.004 2.667C8.64 2.667 2.667 8.64 2.667 16c0 2.347.614 4.64 1.773 6.667L2.667 29.333l6.84-1.746A13.27 13.27 0 0 0 16.004 29.333C23.36 29.333 29.333 23.36 29.333 16S23.36 2.667 16.004 2.667zm7.773 18.88c-.32.907-1.88 1.733-2.613 1.84-.667.107-1.507.147-2.44-.147-.56-.173-1.28-.413-2.2-.813-3.867-1.667-6.387-5.56-6.587-5.827-.187-.267-1.573-2.093-1.573-3.987 0-1.893.987-2.827 1.333-3.213.347-.387.76-.48 1.013-.48.253 0 .507 0 .733.013.24.013.56-.093.88.667.32.773 1.093 2.667 1.187 2.867.093.2.16.44.027.707-.133.267-.2.44-.387.667-.187.227-.4.507-.573.68-.187.187-.387.387-.16.76.227.387.987 1.627 2.12 2.64 1.453 1.293 2.68 1.693 3.067 1.88.387.187.613.16.84-.093.227-.267.96-1.12 1.213-1.507.253-.387.507-.32.853-.187.347.133 2.227 1.053 2.6 1.24.387.187.64.28.733.44.093.16.093.92-.227 1.827z" />
+      </svg>
+      <span>Chat on WhatsApp</span>
+    </a>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================
+      // DYNAMIC WHATSAPP CONFIG (loaded from /config.json)
+      // =========================================================
+      var WHATSAPP_CONFIG = {
+        phoneNumber: "1234567890",
+        defaultMessage: "Hi, I saw your ad and would like to connect."
+      };
+
+      var whatsappLink = document.getElementById("whatsapp-link");
+
+      function applyWhatsAppConfig(cfg) {
+        if (!whatsappLink || !cfg || !cfg.phoneNumber) return;
+        var cleanNumber = String(cfg.phoneNumber).replace(/\D/g, "");
+        if (!cleanNumber) return;
+        var encodedText = encodeURIComponent(cfg.defaultMessage || "");
+        whatsappLink.href =
+          "https://wa.me/" +
+          cleanNumber +
+          (encodedText ? "?text=" + encodedText : "");
+      }
+
+      applyWhatsAppConfig(WHATSAPP_CONFIG);
+
+      fetch("/config.json?t=" + Date.now(), { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("Config fetch failed");
+          return res.json();
+        })
+        .then(function (data) {
+          applyWhatsAppConfig(data);
+        })
+        .catch(function () {
+          // Keep fallback WHATSAPP_CONFIG if config.json is unavailable
+        });
+
+      // =========================================================
+      // WEBGL METABALLS SHADER BACKGROUND
+      // =========================================================
+      var canvas = document.getElementById("metaballs-canvas");
+      var fallback = document.getElementById("webgl-fallback");
+
+      function showFallback() {
+        if (canvas) canvas.style.display = "none";
+        if (fallback) {
+          fallback.classList.add("is-visible");
+          fallback.setAttribute("aria-hidden", "false");
+        }
+      }
+
+      var gl =
+        canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "high-performance" }) ||
+        canvas.getContext("experimental-webgl", { alpha: false, antialias: false });
+
+      if (!gl) {
+        showFallback();
+        return;
+      }
+
+      var VERTEX_SHADER = [
+        "attribute vec2 a_position;",
+        "void main() {",
+        "  gl_Position = vec4(a_position, 0.0, 1.0);",
+        "}"
+      ].join("\n");
+
+      // Shared GLSL preamble: hashed value noise, 6-octave fbm, and 2-level domain warp
+      var GLSL_PREAMBLE = [
+        "precision highp float;",
+        "",
+        "float hash(vec2 p) {",
+        "  p = fract(p * vec2(123.34, 456.21));",
+        "  p += dot(p, p + 45.32);",
+        "  return fract(p.x * p.y);",
+        "}",
+        "",
+        "float noise(vec2 p) {",
+        "  vec2 i = floor(p);",
+        "  vec2 f = fract(p);",
+        "  vec2 u = f * f * (3.0 - 2.0 * f);",
+        "  float a = hash(i);",
+        "  float b = hash(i + vec2(1.0, 0.0));",
+        "  float c = hash(i + vec2(0.0, 1.0));",
+        "  float d = hash(i + vec2(1.0, 1.0));",
+        "  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);",
+        "}",
+        "",
+        "float fbm(vec2 p) {",
+        "  float value = 0.0;",
+        "  float amp = 0.5;",
+        "  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);",
+        "  for (int i = 0; i < 6; i++) {",
+        "    value += amp * noise(p);",
+        "    p = rot * p * 2.02 + vec2(17.1, 31.7);",
+        "    amp *= 0.5;",
+        "  }",
+        "  return value;",
+        "}",
+        "",
+        "float domainWarp(vec2 p, float t, out vec2 q, out vec2 r) {",
+        "  q = vec2(",
+        "    fbm(p + vec2(0.0, 0.0) + 0.08 * t),",
+        "    fbm(p + vec2(5.2, 1.3) - 0.06 * t)",
+        "  );",
+        "  r = vec2(",
+        "    fbm(p + 2.2 * q + vec2(1.7, 9.2) + 0.11 * t),",
+        "    fbm(p + 2.2 * q + vec2(8.3, 2.8) - 0.09 * t)",
+        "  );",
+        "  return fbm(p + 1.8 * r);",
+        "}"
+      ].join("\n");
+
+      // Metaballs body: summed inverse-square field, thresholded
+      var FRAGMENT_SHADER = [
+        GLSL_PREAMBLE,
+        "",
+        "uniform vec2 u_resolution;",
+        "uniform float u_time;",
+        "uniform vec2 u_pointer;",
+        "uniform float u_intensity;",
+        "",
+        "void main() {",
+        "  vec2 aspect = vec2(u_resolution.x / max(u_resolution.y, 1.0), 1.0);",
+        "  vec2 uv = (gl_FragCoord.xy / u_resolution.xy - 0.5) * aspect;",
+        "  vec2 ptr = (u_pointer - 0.5) * aspect;",
+        "",
+        "  // Two-level domain warp subtly perturbs the field space",
+        "  vec2 q, r;",
+        "  float warpVal = domainWarp(uv * 1.35, u_time, q, r);",
+        "  vec2 p = uv + (r - 0.5) * (0.085 + 0.045 * u_intensity);",
+        "",
+        "  // Five centres on de-synchronised orbits",
+        "  vec2 c0 = vec2(0.42 * cos(u_time * 0.37 + 0.2),  0.30 * sin(u_time * 0.53 + 1.1));",
+        "  vec2 c1 = vec2(0.48 * sin(u_time * 0.29 + 2.4),  0.34 * cos(u_time * 0.41 + 0.7));",
+        "  vec2 c2 = vec2(0.36 * cos(u_time * 0.47 + 4.1),  0.38 * sin(u_time * 0.31 + 2.9));",
+        "  vec2 c3 = vec2(0.52 * sin(u_time * 0.23 + 1.6),  0.26 * cos(u_time * 0.59 + 3.8));",
+        "  vec2 c4 = vec2(0.30 * cos(u_time * 0.61 + 5.0),  0.40 * sin(u_time * 0.39 + 4.5));",
+        "",
+        "  // Summed inverse-square field: charge / (distance^2 + eps)",
+        "  float field = 0.0;",
+        "  vec2 d0 = p - c0; field += 0.036 / (dot(d0, d0) + 0.012);",
+        "  vec2 d1 = p - c1; field += 0.032 / (dot(d1, d1) + 0.012);",
+        "  vec2 d2 = p - c2; field += 0.028 / (dot(d2, d2) + 0.012);",
+        "  vec2 d3 = p - c3; field += 0.034 / (dot(d3, d3) + 0.012);",
+        "  vec2 d4 = p - c4; field += 0.026 / (dot(d4, d4) + 0.012);",
+        "",
+        "  // Pointer interaction strengthens field energy under cursor",
+        "  vec2 dp = p - ptr;",
+        "  float pointerField = (0.028 * u_intensity) / (dot(dp, dp) + 0.018);",
+        "  field += pointerField;",
+        "  field *= 1.0 + 0.14 * u_intensity * exp(-dot(dp, dp) * 4.5);",
+        "",
+        "  // Thresholded liquid surface",
+        "  float threshold = 1.15;",
+        "  float bodyMask = smoothstep(threshold - 0.14, threshold + 0.08, field);",
+        "  float coreMask = smoothstep(threshold + 0.15, threshold + 0.95, field);",
+        "  float rimMask = smoothstep(threshold - 0.22, threshold, field) * (1.0 - smoothstep(threshold, threshold + 0.26, field));",
+        "  float aura = smoothstep(0.28, threshold, field) * 0.32;",
+        "",
+        "  // Committed palette: Ground #02050D, Accents #2985FA & #B3F0FF",
+        "  vec3 ground = vec3(0.0078, 0.0196, 0.0510);",
+        "  vec3 blueAccent = vec3(0.1608, 0.5216, 0.9804);",
+        "  vec3 iceAccent = vec3(0.7020, 0.9412, 1.0000);",
+        "",
+        "  vec3 col = ground;",
+        "  col = mix(col, blueAccent * 0.45, aura * (0.75 + 0.35 * warpVal));",
+        "  col = mix(col, blueAccent, bodyMask * (0.68 + 0.32 * warpVal));",
+        "  col = mix(col, iceAccent, coreMask * (0.45 + 0.35 * u_intensity));",
+        "  col += iceAccent * rimMask * (0.55 + 0.45 * u_intensity);",
+        "",
+        "  // Subtle vignette toward ground",
+        "  float vig = smoothstep(1.25, 0.25, length(uv));",
+        "  col = mix(ground, col, 0.55 + 0.45 * vig);",
+        "",
+        "  gl_FragColor = vec4(col, 1.0);",
+        "}"
+      ].join("\n");
+
+      function compileShader(type, source) {
+        var shader = gl.createShader(type);
+        if (!shader) return null;
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          gl.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      }
+
+      var vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER);
+      var fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      if (!vs || !fs) {
+        showFallback();
+        return;
+      }
+
+      var program = gl.createProgram();
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        showFallback();
+        return;
+      }
+
+      gl.useProgram(program);
+
+      var quadBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+
+      var posLoc = gl.getAttribLocation(program, "a_position");
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+      var uResolution = gl.getUniformLocation(program, "u_resolution");
+      var uTime = gl.getUniformLocation(program, "u_time");
+      var uPointer = gl.getUniformLocation(program, "u_pointer");
+      var uIntensity = gl.getUniformLocation(program, "u_intensity");
+
+      // Smoothed pointer-intensity state
+      var pointer = {
+        x: 0.5,
+        y: 0.5,
+        targetX: 0.5,
+        targetY: 0.5,
+        intensity: 0.0,
+        targetIntensity: 0.0,
+        lastMoveTime: 0
+      };
+
+      function updatePointer(clientX, clientY) {
+        var w = Math.max(window.innerWidth, 1);
+        var h = Math.max(window.innerHeight, 1);
+        pointer.targetX = clientX / w;
+        pointer.targetY = 1.0 - clientY / h;
+        pointer.targetIntensity = 1.0;
+        pointer.lastMoveTime = performance.now();
+      }
+
+      window.addEventListener("pointermove", function (e) {
+        updatePointer(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener("pointerleave", function () {
+        pointer.targetIntensity = 0.0;
+      }, { passive: true });
+
+      window.addEventListener("touchstart", function (e) {
+        if (e.touches && e.touches[0]) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener("touchmove", function (e) {
+        if (e.touches && e.touches[0]) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener("touchend", function () {
+        pointer.targetIntensity = 0.0;
+      }, { passive: true });
+
+      function resize() {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = Math.max(1, Math.floor(window.innerWidth * dpr));
+        var h = Math.max(1, Math.floor(window.innerHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+
+      function drawFrame(timeSeconds) {
+        gl.uniform2f(uResolution, canvas.width, canvas.height);
+        gl.uniform1f(uTime, timeSeconds);
+        gl.uniform2f(uPointer, pointer.x, pointer.y);
+        gl.uniform1f(uIntensity, pointer.intensity);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      // Reduced-motion single-frame path
+      var motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      var rafId = null;
+      var startTime = performance.now();
+
+      function renderStaticFrame() {
+        resize();
+        pointer.x = 0.5;
+        pointer.y = 0.5;
+        pointer.intensity = 0.15;
+        drawFrame(4.2);
+      }
+
+      function tick(now) {
+        if (motionQuery.matches) {
+          rafId = null;
+          renderStaticFrame();
+          return;
+        }
+
+        resize();
+
+        // Relax pointer intensity after idle period
+        if (pointer.targetIntensity > 0.0 && now - pointer.lastMoveTime > 900) {
+          pointer.targetIntensity = 0.0;
+        }
+
+        pointer.x += (pointer.targetX - pointer.x) * 0.1;
+        pointer.y += (pointer.targetY - pointer.y) * 0.1;
+        var rate = pointer.targetIntensity > pointer.intensity ? 0.12 : 0.035;
+        pointer.intensity += (pointer.targetIntensity - pointer.intensity) * rate;
+
+        drawFrame((now - startTime) * 0.001);
+        rafId = window.requestAnimationFrame(tick);
+      }
+
+      window.addEventListener("resize", function () {
+        if (motionQuery.matches) {
+          renderStaticFrame();
+        } else {
+          resize();
+        }
+      }, { passive: true });
+
+      if (typeof motionQuery.addEventListener === "function") {
+        motionQuery.addEventListener("change", function () {
+          if (motionQuery.matches) {
+            if (rafId !== null) {
+              window.cancelAnimationFrame(rafId);
+              rafId = null;
+            }
+            renderStaticFrame();
+          } else if (rafId === null) {
+            startTime = performance.now();
+            rafId = window.requestAnimationFrame(tick);
+          }
+        });
+      }
+
+      if (motionQuery.matches) {
+        renderStaticFrame();
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    })();
+  </script>
+</body>
+</html>
