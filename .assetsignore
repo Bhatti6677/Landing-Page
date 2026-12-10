@@ -1,0 +1,7 @@
+.env
+.gitignore
+.assetsignore
+wrangler.jsonc
+telegram_bot.py
+__pycache__/
+*.tmp
