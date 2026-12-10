@@ -1,5 +1,6 @@
 const CONFIG = {
   BOT_TOKEN: "YOUR_TELEGRAM_BOT_TOKEN",
+  WEBHOOK_URL: "https://invite.joinmetoday.shop/api/telegram",
   DEPLOYMENT_URL: "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec",
   BOT_PASSWORD: "Bhatti@2026",
 };
@@ -176,7 +177,7 @@ function callTelegram(method, payload) {
 
 function setupWebhook() {
   const res = callTelegram("setWebhook", {
-    url: CONFIG.DEPLOYMENT_URL,
+    url: CONFIG.WEBHOOK_URL || CONFIG.DEPLOYMENT_URL,
     drop_pending_updates: true,
   });
   Logger.log(JSON.stringify(res));
