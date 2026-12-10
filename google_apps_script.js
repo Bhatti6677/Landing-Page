@@ -26,12 +26,17 @@ function getAllowedSheet() {
 }
 
 function isUserAllowed(userId) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("allowed_" + userId) === "1") {
+    return true;
+  }
   const sheet = getAllowedSheet();
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return false;
   const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
   for (let i = 0; i < ids.length; i++) {
     if (String(ids[i][0]).trim() === String(userId).trim()) {
+      cache.put("allowed_" + userId, "1", 21600);
       return true;
     }
   }
@@ -39,22 +44,65 @@ function isUserAllowed(userId) {
 }
 
 function authorizeUser(userId, senderName) {
-  if (isUserAllowed(userId)) return;
+  const cache = CacheService.getScriptCache();
+  cache.put("allowed_" + userId, "1", 21600);
   const sheet = getAllowedSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]).trim() === String(userId).trim()) {
+        return;
+      }
+    }
+  }
   sheet.appendRow([String(userId), String(senderName), new Date().toISOString()]);
 }
 
+function isDuplicateUpdate(updateId) {
+  if (!updateId) return false;
+  const key = "upd_" + String(updateId);
+  const cache = CacheService.getScriptCache();
+  if (cache.get(key) === "1") {
+    return true;
+  }
+  cache.put(key, "1", 21600);
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 5) {
+    const startRow = Math.max(5, lastRow - 49);
+    const recentIds = sheet.getRange(startRow, 6, lastRow - startRow + 1, 1).getValues();
+    for (let i = 0; i < recentIds.length; i++) {
+      if (String(recentIds[i][0]).trim() === String(updateId)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function getSheetConfig() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get("cfg_json");
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
   if (sheet.getLastRow() < 2) {
     sheet.getRange(1, 1, 1, 4).setValues([["Active Number", "Default Message", "Last Updated", "Updated By (User ID)"]]);
     sheet.getRange(2, 1, 1, 4).setValues([[DEFAULT_NUMBER, DEFAULT_MESSAGE, new Date().toISOString(), "default"]]);
   }
   const row = sheet.getRange(2, 1, 1, 2).getValues()[0];
-  return {
+  const cfg = {
     phoneNumber: String(row[0] || DEFAULT_NUMBER).replace(/\D/g, "") || DEFAULT_NUMBER,
     defaultMessage: String(row[1] !== undefined ? row[1] : DEFAULT_MESSAGE),
   };
+  cache.put("cfg_json", JSON.stringify(cfg), 300);
+  return cfg;
 }
 
 function saveSheetConfig(phoneNumber, defaultMessage, userId) {
@@ -63,14 +111,23 @@ function saveSheetConfig(phoneNumber, defaultMessage, userId) {
     sheet.getRange(1, 1, 1, 4).setValues([["Active Number", "Default Message", "Last Updated", "Updated By (User ID)"]]);
   }
   sheet.getRange(2, 1, 1, 4).setValues([[String(phoneNumber), String(defaultMessage), new Date().toISOString(), String(userId)]]);
+  const cfg = { phoneNumber: String(phoneNumber), defaultMessage: String(defaultMessage) };
+  CacheService.getScriptCache().put("cfg_json", JSON.stringify(cfg), 300);
 }
 
-function logToSheet(userId, senderName, incomingText, replyText) {
+function logToSheet(userId, senderName, incomingText, replyText, updateId) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
   if (sheet.getLastRow() < 4) {
-    sheet.getRange(4, 1, 1, 5).setValues([["Timestamp", "User ID", "Sender", "Message", "Bot Reply"]]);
+    sheet.getRange(4, 1, 1, 6).setValues([["Timestamp", "User ID", "Sender", "Message", "Bot Reply", "Update ID"]]);
   }
-  sheet.appendRow([new Date().toISOString(), String(userId), String(senderName), String(incomingText), String(replyText)]);
+  sheet.appendRow([
+    new Date().toISOString(),
+    String(userId),
+    String(senderName),
+    String(incomingText),
+    String(replyText),
+    String(updateId || ""),
+  ]);
 }
 
 function buildWaLink(cfg) {
@@ -154,8 +211,17 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const lock = LockService.getScriptLock();
   try {
+    lock.waitLock(5000);
+
     const update = JSON.parse(e.postData.contents);
+    const updateId = update.update_id;
+
+    if (isDuplicateUpdate(updateId)) {
+      return ContentService.createTextOutput("ok");
+    }
+
     const message = update.message || update.edited_message;
     if (!message || !message.text) {
       return ContentService.createTextOutput("ok");
@@ -175,11 +241,23 @@ function doPost(e) {
         authorizeUser(userId, senderName);
         const unlockReply = "Access granted! You are now authorized.\n\n" + HELP_TEXT;
         const tgRes = sendTelegramMessage(chatId, unlockReply);
-        logToSheet(userId, senderName, "[PASSWORD]", tgRes && tgRes.ok ? unlockReply : "TG Error: " + JSON.stringify(tgRes));
+        logToSheet(
+          userId,
+          senderName,
+          "[PASSWORD]",
+          tgRes && tgRes.ok ? unlockReply : "TG Error: " + JSON.stringify(tgRes),
+          updateId
+        );
       } else {
         const lockReply = "Wrong password! Please enter the correct password to use this bot.";
         const tgRes = sendTelegramMessage(chatId, lockReply);
-        logToSheet(userId, senderName, text, tgRes && tgRes.ok ? lockReply : "TG Error: " + JSON.stringify(tgRes));
+        logToSheet(
+          userId,
+          senderName,
+          text,
+          tgRes && tgRes.ok ? lockReply : "TG Error: " + JSON.stringify(tgRes),
+          updateId
+        );
       }
       return ContentService.createTextOutput("ok");
     }
@@ -231,9 +309,19 @@ function doPost(e) {
     }
 
     const tgRes = sendTelegramMessage(chatId, reply);
-    logToSheet(userId, senderName, text, tgRes && tgRes.ok ? reply : "TG Error: " + JSON.stringify(tgRes));
+    logToSheet(
+      userId,
+      senderName,
+      text,
+      tgRes && tgRes.ok ? reply : "TG Error: " + JSON.stringify(tgRes),
+      updateId
+    );
     return ContentService.createTextOutput("ok");
   } catch (err) {
     return ContentService.createTextOutput("error: " + err.message);
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (_) {}
   }
 }
