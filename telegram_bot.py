@@ -78,11 +78,38 @@ def build_wa_link(cfg):
 
 
 def normalize_phone(raw_text):
-    """Extract digits and validate international phone number length (7-15 digits)."""
-    digits = re.sub(r"\D", "", raw_text or "")
-    if 7 <= len(digits) <= 15:
-        return digits
-    return None
+    """
+    Validate international phone number with country code (E.164 digits, 8-15 digits).
+    Returns (digits, error_message).
+    """
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        return None, "Please provide a phone number with country code (e.g. /setnumber 923001234567)."
+
+    digits = re.sub(r"\D", "", cleaned)
+    if digits.startswith("0"):
+        return (
+            None,
+            "Number must include the country code without leading 0s "
+            "(e.g. use 923001234567 instead of 03001234567, or +15551234567).",
+        )
+    if len(digits) < 8 or len(digits) > 15:
+        return (
+            None,
+            "Invalid number length. Include the full country code + number (8 to 15 digits), "
+            "e.g. /setnumber 923001234567 or /setnumber 15551234567.",
+        )
+    return digits, None
+
+
+HELP_TEXT = (
+    "Valid Commands:\n"
+    "/setnumber <country_code + number> — Change WhatsApp number (e.g. /setnumber 923001234567)\n"
+    "/setmessage <text> — Change pre-filled WhatsApp message\n"
+    "/status — Show current number, message, and live link\n"
+    "/help — Show this help message\n\n"
+    "Tip: You can also send a number with country code directly (e.g. +923001234567)."
+)
 
 
 class TelegramBot:
@@ -132,11 +159,7 @@ class TelegramBot:
                 f"Current Number: +{cfg['phoneNumber']}\n"
                 f"Current Message: {cfg['defaultMessage']}\n"
                 f"Live Link: {build_wa_link(cfg)}\n\n"
-                "Commands:\n"
-                "/setnumber 15551234567 — Change WhatsApp number\n"
-                "/setmessage Hello! — Change pre-filled message\n"
-                "/status — Show current settings\n\n"
-                "Tip: You can also just send a phone number directly (e.g. +923001234567)."
+                + HELP_TEXT
             )
             self.send_message(chat_id, reply)
             return
@@ -165,12 +188,9 @@ class TelegramBot:
 
         if lower.startswith("/setnumber") or lower.startswith("/set "):
             arg = text.split(None, 1)[1] if len(text.split(None, 1)) > 1 else ""
-            digits = normalize_phone(arg)
-            if not digits:
-                self.send_message(
-                    chat_id,
-                    "Invalid phone number. Include country code (7-15 digits), e.g. /setnumber 15551234567",
-                )
+            digits, err = normalize_phone(arg)
+            if err:
+                self.send_message(chat_id, err)
                 return
             cfg["phoneNumber"] = digits
             write_config(cfg)
@@ -181,20 +201,22 @@ class TelegramBot:
             return
 
         # Convenience: if user sends a raw phone number without a command
-        if re.fullmatch(r"[\+\d\s\-\(\)]{7,25}", text):
-            digits = normalize_phone(text)
-            if digits:
-                cfg["phoneNumber"] = digits
-                write_config(cfg)
-                self.send_message(
-                    chat_id,
-                    f"WhatsApp number updated to +{digits}\nLive Link: {build_wa_link(cfg)}",
-                )
+        if not text.startswith("/") and re.fullmatch(r"[\+\d\s\-\(\)]{4,25}", text):
+            digits, err = normalize_phone(text)
+            if err:
+                self.send_message(chat_id, err)
                 return
+            cfg["phoneNumber"] = digits
+            write_config(cfg)
+            self.send_message(
+                chat_id,
+                f"WhatsApp number updated to +{digits}\nLive Link: {build_wa_link(cfg)}",
+            )
+            return
 
         self.send_message(
             chat_id,
-            "Unrecognized command. Send /help to see available commands, or send a phone number like +15551234567.",
+            f"Wrong command: '{text.split()[0]}'\n\n{HELP_TEXT}",
         )
 
     def run(self):

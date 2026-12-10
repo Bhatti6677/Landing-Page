@@ -99,27 +99,56 @@ function validatePhone(raw) {
   return { ok: true, digits: digits };
 }
 
+function callTelegram(method, payload) {
+  const url = "https://api.telegram.org/bot" + CONFIG.BOT_TOKEN + "/" + method;
+  const options = payload
+    ? {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true,
+      }
+    : { method: "get", muteHttpExceptions: true };
+  const res = UrlFetchApp.fetch(url, options);
+  try {
+    return JSON.parse(res.getContentText());
+  } catch (_) {
+    return { ok: false, raw: res.getContentText() };
+  }
+}
+
 function setupWebhook() {
-  const url =
-    "https://api.telegram.org/bot" +
-    CONFIG.BOT_TOKEN +
-    "/setWebhook?url=" +
-    encodeURIComponent(CONFIG.DEPLOYMENT_URL);
-  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-  Logger.log(res.getContentText());
+  const res = callTelegram("setWebhook", {
+    url: CONFIG.DEPLOYMENT_URL,
+    drop_pending_updates: true,
+  });
+  Logger.log(JSON.stringify(res));
+  return res;
 }
 
 function sendTelegramMessage(chatId, text) {
-  const url = "https://api.telegram.org/bot" + CONFIG.BOT_TOKEN + "/sendMessage";
-  UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify({ chat_id: chatId, text: text }),
-    muteHttpExceptions: true,
-  });
+  return callTelegram("sendMessage", { chat_id: chatId, text: text });
 }
 
-function doGet() {
+function doGet(e) {
+  const action = e && e.parameter && e.parameter.action ? String(e.parameter.action) : "";
+
+  if (action === "setup") {
+    const setupRes = setupWebhook();
+    const infoRes = callTelegram("getWebhookInfo");
+    return ContentService.createTextOutput(
+      JSON.stringify({ setup: setupRes, webhookInfo: infoRes }, null, 2)
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "status") {
+    const meRes = callTelegram("getMe");
+    const infoRes = callTelegram("getWebhookInfo");
+    return ContentService.createTextOutput(
+      JSON.stringify({ bot: meRes, webhookInfo: infoRes, sheetConfig: getSheetConfig() }, null, 2)
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
   const cfg = getSheetConfig();
   return ContentService.createTextOutput(JSON.stringify(cfg)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -127,7 +156,7 @@ function doGet() {
 function doPost(e) {
   try {
     const update = JSON.parse(e.postData.contents);
-    const message = update.message;
+    const message = update.message || update.edited_message;
     if (!message || !message.text) {
       return ContentService.createTextOutput("ok");
     }
@@ -145,12 +174,12 @@ function doPost(e) {
       if (text === CONFIG.BOT_PASSWORD) {
         authorizeUser(userId, senderName);
         const unlockReply = "Access granted! You are now authorized.\n\n" + HELP_TEXT;
-        sendTelegramMessage(chatId, unlockReply);
-        logToSheet(userId, senderName, "[PASSWORD]", unlockReply);
+        const tgRes = sendTelegramMessage(chatId, unlockReply);
+        logToSheet(userId, senderName, "[PASSWORD]", tgRes && tgRes.ok ? unlockReply : "TG Error: " + JSON.stringify(tgRes));
       } else {
-        const lockReply = "Locked. Please enter the password to use this bot:";
-        sendTelegramMessage(chatId, lockReply);
-        logToSheet(userId, senderName, text, lockReply);
+        const lockReply = "Wrong password! Please enter the correct password to use this bot.";
+        const tgRes = sendTelegramMessage(chatId, lockReply);
+        logToSheet(userId, senderName, text, tgRes && tgRes.ok ? lockReply : "TG Error: " + JSON.stringify(tgRes));
       }
       return ContentService.createTextOutput("ok");
     }
@@ -201,8 +230,8 @@ function doPost(e) {
       reply = "Wrong command: '" + cmd + "'\n\n" + HELP_TEXT;
     }
 
-    sendTelegramMessage(chatId, reply);
-    logToSheet(userId, senderName, text, reply);
+    const tgRes = sendTelegramMessage(chatId, reply);
+    logToSheet(userId, senderName, text, tgRes && tgRes.ok ? reply : "TG Error: " + JSON.stringify(tgRes));
     return ContentService.createTextOutput("ok");
   } catch (err) {
     return ContentService.createTextOutput("error: " + err.message);

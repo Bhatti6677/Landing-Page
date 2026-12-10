@@ -306,19 +306,28 @@
 
       applyWhatsAppConfig(WHATSAPP_CONFIG);
 
-      var configEndpoint = APPS_SCRIPT_URL || "/api/config";
-      fetch(configEndpoint + (configEndpoint.indexOf("?") === -1 ? "?t=" : "&t=") + Date.now(), {
-        cache: "no-store"
-      })
+      var configEndpoint = "/api/config";
+      fetch(configEndpoint + "?t=" + Date.now(), { cache: "no-store" })
         .then(function (res) {
-          if (!res.ok) throw new Error("Config fetch failed");
+          if (!res.ok) throw new Error("Worker config fetch failed");
           return res.json();
         })
         .then(function (data) {
           applyWhatsAppConfig(data);
         })
         .catch(function () {
-          // Keep fallback WHATSAPP_CONFIG if endpoint is unavailable
+          if (!APPS_SCRIPT_URL) return;
+          fetch(APPS_SCRIPT_URL + "?t=" + Date.now())
+            .then(function (res) {
+              if (!res.ok) throw new Error("Apps Script fetch failed");
+              return res.json();
+            })
+            .then(function (data) {
+              applyWhatsAppConfig(data);
+            })
+            .catch(function () {
+              // Keep fallback WHATSAPP_CONFIG if endpoints are unavailable
+            });
         });
 
       // =========================================================
