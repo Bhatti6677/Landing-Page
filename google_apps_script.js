@@ -1,38 +1,110 @@
-/**
- * Google Apps Script — Telegram Bot Webhook connected to your Cloudflare Worker API.
- *
- * Setup:
- * 1. Open https://script.google.com and create a new project.
- * 2. Paste this entire file into Code.gs.
- * 3. Fill in CONFIG below (BOT_TOKEN, ALLOWED_USER_ID, CLOUDFLARE_API_URL, API_SECRET).
- * 4. Click Deploy -> New deployment -> Web app:
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 5. Copy the Web App URL into WEB_APP_URL below, save, and run setupWebhook() once.
- */
-
 const CONFIG = {
   BOT_TOKEN: "YOUR_TELEGRAM_BOT_TOKEN",
-  ALLOWED_USER_ID: "8128854222",
-  CLOUDFLARE_API_URL: "https://YOUR-CLOUDFLARE-DOMAIN.workers.dev/api/config",
-  API_SECRET: "CHANGE_THIS_TO_YOUR_WORKER_API_SECRET",
-  WEB_APP_URL: "https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec",
+  DEPLOYMENT_URL: "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec",
+  BOT_PASSWORD: "Bhatti@2026",
 };
+
+const DEFAULT_NUMBER = "1234567890";
+const DEFAULT_MESSAGE = "Hi, I saw your ad and would like to connect.";
 
 const HELP_TEXT =
   "Valid Commands:\n" +
   "/setnumber <country_code + number> — Change WhatsApp number (e.g. /setnumber 923001234567)\n" +
   "/setmessage <text> — Change pre-filled WhatsApp message\n" +
-  "/status — Show current number, message, and live link\n" +
+  "/status — Show current active number & link\n" +
   "/help — Show this help message\n\n" +
   "Tip: You can also send a number with country code directly (e.g. +923001234567).";
+
+function getAllowedSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("AllowedUsers");
+  if (!sheet) {
+    sheet = ss.insertSheet("AllowedUsers");
+    sheet.getRange(1, 1, 1, 3).setValues([["User ID", "Sender", "Authorized At"]]);
+  }
+  return sheet;
+}
+
+function isUserAllowed(userId) {
+  const sheet = getAllowedSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return false;
+  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]).trim() === String(userId).trim()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function authorizeUser(userId, senderName) {
+  if (isUserAllowed(userId)) return;
+  const sheet = getAllowedSheet();
+  sheet.appendRow([String(userId), String(senderName), new Date().toISOString()]);
+}
+
+function getSheetConfig() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  if (sheet.getLastRow() < 2) {
+    sheet.getRange(1, 1, 1, 4).setValues([["Active Number", "Default Message", "Last Updated", "Updated By (User ID)"]]);
+    sheet.getRange(2, 1, 1, 4).setValues([[DEFAULT_NUMBER, DEFAULT_MESSAGE, new Date().toISOString(), "default"]]);
+  }
+  const row = sheet.getRange(2, 1, 1, 2).getValues()[0];
+  return {
+    phoneNumber: String(row[0] || DEFAULT_NUMBER).replace(/\D/g, "") || DEFAULT_NUMBER,
+    defaultMessage: String(row[1] !== undefined ? row[1] : DEFAULT_MESSAGE),
+  };
+}
+
+function saveSheetConfig(phoneNumber, defaultMessage, userId) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  if (sheet.getLastRow() < 1) {
+    sheet.getRange(1, 1, 1, 4).setValues([["Active Number", "Default Message", "Last Updated", "Updated By (User ID)"]]);
+  }
+  sheet.getRange(2, 1, 1, 4).setValues([[String(phoneNumber), String(defaultMessage), new Date().toISOString(), String(userId)]]);
+}
+
+function logToSheet(userId, senderName, incomingText, replyText) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  if (sheet.getLastRow() < 4) {
+    sheet.getRange(4, 1, 1, 5).setValues([["Timestamp", "User ID", "Sender", "Message", "Bot Reply"]]);
+  }
+  sheet.appendRow([new Date().toISOString(), String(userId), String(senderName), String(incomingText), String(replyText)]);
+}
+
+function buildWaLink(cfg) {
+  const num = String(cfg.phoneNumber || "").replace(/\D/g, "");
+  const msg = String(cfg.defaultMessage || "");
+  return msg ? "https://wa.me/" + num + "?text=" + encodeURIComponent(msg) : "https://wa.me/" + num;
+}
+
+function validatePhone(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) {
+    return { ok: false, error: "Please provide a phone number with country code (e.g. /setnumber 923001234567)." };
+  }
+  if (digits.startsWith("0")) {
+    return {
+      ok: false,
+      error: "Number must include the country code without leading 0s (e.g. 923001234567 instead of 03001234567).",
+    };
+  }
+  if (digits.length < 8 || digits.length > 15) {
+    return {
+      ok: false,
+      error: "Invalid number length. Include country code + number (8 to 15 digits), e.g. /setnumber 923001234567.",
+    };
+  }
+  return { ok: true, digits: digits };
+}
 
 function setupWebhook() {
   const url =
     "https://api.telegram.org/bot" +
     CONFIG.BOT_TOKEN +
     "/setWebhook?url=" +
-    encodeURIComponent(CONFIG.WEB_APP_URL);
+    encodeURIComponent(CONFIG.DEPLOYMENT_URL);
   const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
   Logger.log(res.getContentText());
 }
@@ -47,59 +119,9 @@ function sendTelegramMessage(chatId, text) {
   });
 }
 
-function getCloudflareConfig() {
-  const res = UrlFetchApp.fetch(CONFIG.CLOUDFLARE_API_URL, {
-    method: "get",
-    muteHttpExceptions: true,
-  });
-  return JSON.parse(res.getContentText());
-}
-
-function updateCloudflareConfig(payload) {
-  const res = UrlFetchApp.fetch(CONFIG.CLOUDFLARE_API_URL, {
-    method: "post",
-    contentType: "application/json",
-    headers: {
-      Authorization: "Bearer " + CONFIG.API_SECRET,
-    },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-  return {
-    status: res.getResponseCode(),
-    body: JSON.parse(res.getContentText()),
-  };
-}
-
-function validatePhone(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (!digits) {
-    return {
-      ok: false,
-      error: "Please provide a phone number with country code (e.g. /setnumber 923001234567).",
-    };
-  }
-  if (digits.startsWith("0")) {
-    return {
-      ok: false,
-      error:
-        "Number must include the country code without leading 0s (e.g. 923001234567 instead of 03001234567, or +15551234567).",
-    };
-  }
-  if (digits.length < 8 || digits.length > 15) {
-    return {
-      ok: false,
-      error:
-        "Invalid number length. Include the full country code + number (8 to 15 digits), e.g. /setnumber 923001234567.",
-    };
-  }
-  return { ok: true, digits: digits };
-}
-
-function buildWaLink(cfg) {
-  const num = String(cfg.phoneNumber || "").replace(/\D/g, "");
-  const msg = String(cfg.defaultMessage || "");
-  return msg ? "https://wa.me/" + num + "?text=" + encodeURIComponent(msg) : "https://wa.me/" + num;
+function doGet() {
+  const cfg = getSheetConfig();
+  return ContentService.createTextOutput(JSON.stringify(cfg)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
@@ -111,94 +133,76 @@ function doPost(e) {
     }
 
     const chatId = message.chat.id;
-    const userId = String(message.from && message.from.id ? message.from.id : "");
+    const from = message.from || {};
+    const userId = String(from.id || "");
+    const senderName = [from.first_name || "", from.last_name || "", from.username ? "(@" + from.username + ")" : ""]
+      .join(" ")
+      .trim();
     const text = String(message.text).trim();
     const lower = text.toLowerCase();
 
-    if (CONFIG.ALLOWED_USER_ID && userId !== CONFIG.ALLOWED_USER_ID) {
-      sendTelegramMessage(chatId, "Unauthorized. Your Telegram ID is: " + userId);
+    if (!isUserAllowed(userId)) {
+      if (text === CONFIG.BOT_PASSWORD) {
+        authorizeUser(userId, senderName);
+        const unlockReply = "Access granted! You are now authorized.\n\n" + HELP_TEXT;
+        sendTelegramMessage(chatId, unlockReply);
+        logToSheet(userId, senderName, "[PASSWORD]", unlockReply);
+      } else {
+        const lockReply = "Locked. Please enter the password to use this bot:";
+        sendTelegramMessage(chatId, lockReply);
+        logToSheet(userId, senderName, text, lockReply);
+      }
       return ContentService.createTextOutput("ok");
     }
+
+    const cfg = getSheetConfig();
+    let reply = "";
 
     if (lower.startsWith("/start") || lower.startsWith("/help")) {
-      const cfg = getCloudflareConfig();
-      sendTelegramMessage(
-        chatId,
+      reply =
         "WhatsApp Landing Page Bot\n\n" +
-          "Current Number: +" + cfg.phoneNumber + "\n" +
-          "Current Message: " + cfg.defaultMessage + "\n" +
-          "Live Link: " + buildWaLink(cfg) + "\n\n" +
-          HELP_TEXT
-      );
-      return ContentService.createTextOutput("ok");
-    }
-
-    if (lower.startsWith("/status")) {
-      const cfg = getCloudflareConfig();
-      sendTelegramMessage(
-        chatId,
-        "Current Number: +" + cfg.phoneNumber + "\n" +
-          "Current Message: " + cfg.defaultMessage + "\n" +
-          "Live Link: " + buildWaLink(cfg)
-      );
-      return ContentService.createTextOutput("ok");
-    }
-
-    if (lower.startsWith("/setmessage")) {
+        "Active Number: +" + cfg.phoneNumber + "\n" +
+        "Message: " + cfg.defaultMessage + "\n" +
+        "Live Link: " + buildWaLink(cfg) + "\n\n" +
+        HELP_TEXT;
+    } else if (lower.startsWith("/status")) {
+      reply =
+        "Active Number: +" + cfg.phoneNumber + "\n" +
+        "Message: " + cfg.defaultMessage + "\n" +
+        "Live Link: " + buildWaLink(cfg);
+    } else if (lower.startsWith("/setmessage")) {
       const newMsg = text.slice("/setmessage".length).trim();
       if (!newMsg) {
-        sendTelegramMessage(chatId, "Usage: /setmessage Hi, I want to learn more!");
-        return ContentService.createTextOutput("ok");
-      }
-      const res = updateCloudflareConfig({ defaultMessage: newMsg });
-      if (res.status === 200 && res.body.ok) {
-        sendTelegramMessage(chatId, "Updated pre-filled message!\nLive Link: " + res.body.waLink);
+        reply = "Usage: /setmessage Hi, I want to learn more!";
       } else {
-        sendTelegramMessage(chatId, "API Error: " + (res.body.error || res.status));
+        saveSheetConfig(cfg.phoneNumber, newMsg, userId);
+        reply = "Updated pre-filled message!\nLive Link: " + buildWaLink({ phoneNumber: cfg.phoneNumber, defaultMessage: newMsg });
       }
-      return ContentService.createTextOutput("ok");
-    }
-
-    if (lower.startsWith("/setnumber") || lower.startsWith("/set ")) {
+    } else if (lower.startsWith("/setnumber") || lower.startsWith("/set ")) {
       const parts = text.split(/\s+/);
       const arg = parts.length > 1 ? parts.slice(1).join("") : "";
       const check = validatePhone(arg);
       if (!check.ok) {
-        sendTelegramMessage(chatId, check.error);
-        return ContentService.createTextOutput("ok");
-      }
-      const res = updateCloudflareConfig({ phoneNumber: check.digits });
-      if (res.status === 200 && res.body.ok) {
-        sendTelegramMessage(
-          chatId,
-          "WhatsApp number updated to +" + check.digits + "\nLive Link: " + res.body.waLink
-        );
+        reply = check.error;
       } else {
-        sendTelegramMessage(chatId, "API Error: " + (res.body.error || res.status));
+        saveSheetConfig(check.digits, cfg.defaultMessage, userId);
+        reply = "WhatsApp number updated to +" + check.digits + "\nLive Link: " + buildWaLink({ phoneNumber: check.digits, defaultMessage: cfg.defaultMessage });
       }
-      return ContentService.createTextOutput("ok");
-    }
-
-    if (!text.startsWith("/") && /^[\+\d\s\-\(\)]{4,25}$/.test(text)) {
+    } else if (!text.startsWith("/") && /^[\+\d\s\-\(\)]{4,25}$/.test(text)) {
       const check = validatePhone(text);
       if (!check.ok) {
-        sendTelegramMessage(chatId, check.error);
-        return ContentService.createTextOutput("ok");
-      }
-      const res = updateCloudflareConfig({ phoneNumber: check.digits });
-      if (res.status === 200 && res.body.ok) {
-        sendTelegramMessage(
-          chatId,
-          "WhatsApp number updated to +" + check.digits + "\nLive Link: " + res.body.waLink
-        );
+        reply = check.error;
       } else {
-        sendTelegramMessage(chatId, "API Error: " + (res.body.error || res.status));
+        saveSheetConfig(check.digits, cfg.defaultMessage, userId);
+        reply = "WhatsApp number updated to +" + check.digits + "\nLive Link: " + buildWaLink({ phoneNumber: check.digits, defaultMessage: cfg.defaultMessage });
       }
-      return ContentService.createTextOutput("ok");
+    } else {
+      const cmd = text.split(/\s+/)[0];
+      reply = "Wrong command: '" + cmd + "'\n\n" + HELP_TEXT;
     }
 
-    const cmd = text.split(/\s+/)[0];
-    sendTelegramMessage(chatId, "Wrong command: '" + cmd + "'\n\n" + HELP_TEXT);
+    sendTelegramMessage(chatId, reply);
+    logToSheet(userId, senderName, text, reply);
     return ContentService.createTextOutput("ok");
   } catch (err) {
     return ContentService.createTextOutput("error: " + err.message);
