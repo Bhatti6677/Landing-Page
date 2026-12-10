@@ -282,8 +282,10 @@
       "use strict";
 
       // =========================================================
-      // DYNAMIC WHATSAPP CONFIG (loaded from /config.json)
+      // DYNAMIC WHATSAPP CONFIG (Google Apps Script / API)
       // =========================================================
+      var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec";
+
       var WHATSAPP_CONFIG = {
         phoneNumber: "1234567890",
         defaultMessage: "Hi, I saw your ad and would like to connect."
@@ -304,7 +306,10 @@
 
       applyWhatsAppConfig(WHATSAPP_CONFIG);
 
-      fetch("/api/config?t=" + Date.now(), { cache: "no-store" })
+      var configEndpoint = APPS_SCRIPT_URL || "/api/config";
+      fetch(configEndpoint + (configEndpoint.indexOf("?") === -1 ? "?t=" : "&t=") + Date.now(), {
+        cache: "no-store"
+      })
         .then(function (res) {
           if (!res.ok) throw new Error("Config fetch failed");
           return res.json();
@@ -313,7 +318,7 @@
           applyWhatsAppConfig(data);
         })
         .catch(function () {
-          // Keep fallback WHATSAPP_CONFIG if /api/config is unavailable
+          // Keep fallback WHATSAPP_CONFIG if endpoint is unavailable
         });
 
       // =========================================================
