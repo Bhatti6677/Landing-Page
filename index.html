@@ -264,7 +264,7 @@
       <a
         id="whatsapp-link"
         class="whatsapp-btn"
-        href="https://wa.me/1234567890?text=Hi%2C%20I%20saw%20your%20ad%20and%20would%20like%20to%20connect."
+        href="/go"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with us on WhatsApp"
@@ -282,53 +282,16 @@
       "use strict";
 
       // =========================================================
-      // DYNAMIC WHATSAPP CONFIG (Google Apps Script / API)
+      // LIVE ON-CLICK WHATSAPP REDIRECT (/go -> Worker -> Google Sheet)
+      // Every click on #whatsapp-link hits /go with a fresh cache-buster
+      // so Cloudflare Worker fetches the latest number from Google Apps Script every time.
       // =========================================================
-      var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec";
-
-      var WHATSAPP_CONFIG = {
-        phoneNumber: "1234567890",
-        defaultMessage: "Hi, I saw your ad and would like to connect."
-      };
-
       var whatsappLink = document.getElementById("whatsapp-link");
-
-      function applyWhatsAppConfig(cfg) {
-        if (!whatsappLink || !cfg || !cfg.phoneNumber) return;
-        var cleanNumber = String(cfg.phoneNumber).replace(/\D/g, "");
-        if (!cleanNumber) return;
-        var encodedText = encodeURIComponent(cfg.defaultMessage || "");
-        whatsappLink.href =
-          "https://wa.me/" +
-          cleanNumber +
-          (encodedText ? "?text=" + encodedText : "");
-      }
-
-      applyWhatsAppConfig(WHATSAPP_CONFIG);
-
-      var configEndpoint = "/api/config";
-      fetch(configEndpoint + "?t=" + Date.now(), { cache: "no-store" })
-        .then(function (res) {
-          if (!res.ok) throw new Error("Worker config fetch failed");
-          return res.json();
-        })
-        .then(function (data) {
-          applyWhatsAppConfig(data);
-        })
-        .catch(function () {
-          if (!APPS_SCRIPT_URL) return;
-          fetch(APPS_SCRIPT_URL + "?t=" + Date.now())
-            .then(function (res) {
-              if (!res.ok) throw new Error("Apps Script fetch failed");
-              return res.json();
-            })
-            .then(function (data) {
-              applyWhatsAppConfig(data);
-            })
-            .catch(function () {
-              // Keep fallback WHATSAPP_CONFIG if endpoints are unavailable
-            });
+      if (whatsappLink) {
+        whatsappLink.addEventListener("click", function () {
+          whatsappLink.href = "/go?t=" + Date.now();
         });
+      }
 
       // =========================================================
       // INTERACTIVE GOOEY GRADIENT BLOB
