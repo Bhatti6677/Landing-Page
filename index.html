@@ -39,6 +39,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      cursor: pointer;
     }
 
     @keyframes moveInCircle {
@@ -167,10 +168,47 @@
       width: 100%;
       height: 100%;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      text-align: center;
+      gap: 16px;
       padding: 24px;
-      pointer-events: none;
+    }
+
+    .hire-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hire-title {
+      margin: 0;
+      max-width: 560px;
+      color: #ffffff;
+      font-size: clamp(28px, 6vw, 44px);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hire-subtitle {
+      margin: 0 0 10px;
+      max-width: 440px;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: clamp(15px, 3.6vw, 18px);
+      line-height: 1.5;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.3);
     }
 
     .whatsapp-btn {
@@ -261,11 +299,13 @@
     </div>
 
     <main class="cta-layer">
+      <span class="hire-badge">Now Hiring</span>
+      <h1 class="hire-title">We Are Looking for Employees</h1>
+      <p class="hire-subtitle">Come fast to join our team — limited spots available. Tap anywhere to get started.</p>
       <a
         id="whatsapp-link"
         class="whatsapp-btn"
         href="/go"
-        target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WA"
       >
@@ -283,26 +323,25 @@
 
       // =========================================================
       // LIVE ON-CLICK WHATSAPP REDIRECT (/go -> Worker -> Google Sheet)
-      // Every click on #whatsapp-link hits /go with a fresh cache-buster
-      // so Cloudflare Worker fetches the latest number from Google Apps Script every time.
+      // Clicking anywhere on the page redirects to /go with a fresh cache-buster.
+      // No automatic redirect — only redirects when the visitor clicks.
       // =========================================================
       var whatsappLink = document.getElementById("whatsapp-link");
-      var didRedirect = false;
+
+      function goToWhatsApp() {
+        window.location.href = "/go?t=" + Date.now();
+      }
 
       if (whatsappLink) {
-        whatsappLink.addEventListener("click", function () {
-          didRedirect = true;
+        whatsappLink.addEventListener("click", function (event) {
+          event.stopPropagation();
           whatsappLink.href = "/go?t=" + Date.now();
         });
       }
 
-      // Auto-redirect after 3 seconds if the visitor hasn't clicked yet
-      window.setTimeout(function () {
-        if (!didRedirect) {
-          didRedirect = true;
-          window.location.href = "/go?t=" + Date.now();
-        }
-      }, 3000);
+      document.addEventListener("click", function () {
+        goToWhatsApp();
+      });
 
       // =========================================================
       // INTERACTIVE GOOEY GRADIENT BLOB
