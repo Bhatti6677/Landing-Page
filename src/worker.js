@@ -8,9 +8,11 @@
 const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec";
 
+const PERMANENT_MESSAGE = "Can I get more info on this?";
+
 const DEFAULT_CONFIG = {
   phoneNumber: "923553810140",
-  defaultMessage: "",
+  defaultMessage: PERMANENT_MESSAGE,
 };
 
 const KV_KEY = "whatsapp_config";
@@ -121,14 +123,11 @@ export default {
       return new Response("ok", { status: 200 });
     }
 
-    // Live server-side WhatsApp redirect: always fetches latest number from Google Sheet (never falls back to +1)
+    // Live server-side WhatsApp redirect: always fetches latest number from Google Sheet + permanent message
     if (url.pathname === "/go" || url.pathname === "/whatsapp") {
       const cfg = await readConfig(env);
       const num = String(cfg.phoneNumber || "").replace(/\D/g, "");
-      const msg = String(cfg.defaultMessage || "").trim();
-      const target = msg
-        ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}`
-        : `https://wa.me/${num}`;
+      const target = `https://wa.me/${num}?text=${encodeURIComponent(PERMANENT_MESSAGE)}`;
       return new Response(null, {
         status: 302,
         headers: {
