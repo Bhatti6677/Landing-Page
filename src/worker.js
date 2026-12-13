@@ -9,8 +9,8 @@ const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec";
 
 const DEFAULT_CONFIG = {
-  phoneNumber: "1234567890",
-  defaultMessage: "Hi, I saw your ad and would like to connect.",
+  phoneNumber: "923553810140",
+  defaultMessage: "",
 };
 
 const KV_KEY = "whatsapp_config";
@@ -54,7 +54,8 @@ async function readConfig(env) {
     try {
       const res = await fetch(scriptUrl + "?t=" + Date.now(), {
         redirect: "follow",
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", "Cache-Control": "no-cache" },
+        cf: { cacheTtl: 0, cacheEverything: false },
       });
       if (res.ok) {
         const parsed = await res.json();
@@ -118,6 +119,23 @@ export default {
         }
       }
       return new Response("ok", { status: 200 });
+    }
+
+    // Live server-side WhatsApp redirect: always fetches latest number from Google Sheet (never falls back to +1)
+    if (url.pathname === "/go" || url.pathname === "/whatsapp") {
+      const cfg = await readConfig(env);
+      const num = String(cfg.phoneNumber || "").replace(/\D/g, "");
+      const msg = String(cfg.defaultMessage || "").trim();
+      const target = msg
+        ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/${num}`;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: target,
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      });
     }
 
     if (request.method === "OPTIONS" && url.pathname === "/api/config") {
