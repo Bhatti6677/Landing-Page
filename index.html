@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#001152" />
-  <title>Contact Now</title>
+  <title>JoinMe Today Staffing — Customer Support &amp; Operations Role</title>
   <style>
     *,
     *::before,
@@ -14,10 +14,10 @@
 
     html,
     body {
-      height: 100%;
+      min-height: 100%;
       margin: 0;
-      overflow: hidden;
       background-color: rgb(0, 17, 82);
+      color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
@@ -39,7 +39,8 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      cursor: pointer;
+      z-index: 0;
+      pointer-events: none;
     }
 
     @keyframes moveInCircle {
@@ -67,7 +68,6 @@
       height: 100%;
       overflow: hidden;
       background: linear-gradient(40deg, var(--color-bg1), var(--color-bg2));
-      z-index: 0;
     }
 
     .gradient-bg svg {
@@ -161,77 +161,157 @@
       will-change: transform;
     }
 
-    /* Foreground CTA layer */
-    .cta-layer {
+    /* Page layout above fixed background */
+    .page-shell {
       position: relative;
       z-index: 10;
-      width: 100%;
-      height: 100%;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 16px;
-      padding: 24px;
+      justify-content: space-between;
+      padding: 32px 20px 24px;
+      gap: 28px;
+    }
+
+    .job-card {
+      width: 100%;
+      max-width: 560px;
+      margin: auto 0;
+      padding: 32px 28px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(8, 10, 32, 0.62);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      text-align: left;
+    }
+
+    .company-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .company-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #b3f0ff;
     }
 
     .hire-badge {
       display: inline-block;
-      padding: 6px 14px;
+      padding: 4px 12px;
       border-radius: 9999px;
       border: 1px solid rgba(255, 255, 255, 0.25);
       background: rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       color: #ffffff;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
-    .hire-title {
-      margin: 0;
-      max-width: 560px;
-      color: #ffffff;
-      font-size: clamp(28px, 6vw, 44px);
+    .job-title {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 5vw, 32px);
       font-weight: 700;
-      line-height: 1.18;
+      line-height: 1.2;
       letter-spacing: -0.02em;
-      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+      color: #ffffff;
     }
 
-    .hire-subtitle {
-      margin: 0 0 10px;
-      max-width: 440px;
+    .job-summary {
+      margin: 0 0 20px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .detail-box {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .detail-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.65);
+      margin-bottom: 4px;
+    }
+
+    .detail-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      line-height: 1.35;
+    }
+
+    .section-heading {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #b3f0ff;
+    }
+
+    .req-list {
+      margin: 0 0 24px;
+      padding-left: 18px;
+      font-size: 14px;
+      line-height: 1.6;
       color: rgba(255, 255, 255, 0.88);
-      font-size: clamp(15px, 3.6vw, 18px);
-      line-height: 1.5;
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.3);
+    }
+
+    .req-list li {
+      margin-bottom: 4px;
+    }
+
+    .cta-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
 
     .whatsapp-btn {
-      pointer-events: auto;
+      width: 100%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 12px;
-      min-height: 56px;
-      padding: 14px 32px;
+      min-height: 54px;
+      padding: 14px 28px;
       border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(15, 10, 40, 0.45);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(37, 211, 102, 0.2);
       color: #ffffff;
       text-decoration: none;
       font-size: 17px;
       font-weight: 600;
       letter-spacing: 0.01em;
       box-shadow:
-        0 8px 32px rgba(0, 0, 0, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        0 8px 28px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
       transition:
         transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
         border-color 180ms ease,
@@ -244,18 +324,18 @@
 
     .whatsapp-btn:hover,
     .whatsapp-btn:focus-visible {
-      transform: translateY(-2px) scale(1.02);
-      border-color: rgba(255, 255, 255, 0.65);
-      background: rgba(255, 255, 255, 0.16);
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.72);
+      background: rgba(37, 211, 102, 0.32);
       box-shadow:
-        0 12px 40px rgba(0, 0, 0, 0.36),
-        0 0 24px rgba(140, 100, 255, 0.45),
+        0 12px 36px rgba(0, 0, 0, 0.35),
+        0 0 24px rgba(37, 211, 102, 0.35),
         inset 0 1px 0 rgba(255, 255, 255, 0.35);
       outline: none;
     }
 
     .whatsapp-btn:active {
-      transform: translateY(0) scale(0.99);
+      transform: translateY(0);
     }
 
     .whatsapp-icon {
@@ -264,6 +344,52 @@
       flex-shrink: 0;
       fill: #25D366;
       filter: drop-shadow(0 0 8px rgba(37, 211, 102, 0.5));
+    }
+
+    .cta-note {
+      margin: 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.68);
+      text-align: center;
+    }
+
+    /* Footer disclosures */
+    .site-footer {
+      width: 100%;
+      max-width: 560px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.75);
+      padding-top: 8px;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 6px;
+    }
+
+    .footer-links a {
+      color: #b3f0ff;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .footer-links a:hover {
+      color: #ffffff;
+    }
+
+    @media (max-width: 480px) {
+      .job-card {
+        padding: 24px 20px;
+      }
+      .details-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -277,8 +403,8 @@
   </style>
 </head>
 <body>
-  <div class="gooey-wrapper">
-    <div class="gradient-bg" aria-hidden="true">
+  <div class="gooey-wrapper" aria-hidden="true">
+    <div class="gradient-bg">
       <svg xmlns="http://www.w3.org/2000/svg">
         <defs>
           <filter id="goo">
@@ -297,24 +423,65 @@
         <div id="interactive-blob" class="interactive"></div>
       </div>
     </div>
+  </div>
 
-    <main class="cta-layer">
-      <span class="hire-badge">Now Hiring</span>
-      <h1 class="hire-title">We Are Looking for Employees</h1>
-      <p class="hire-subtitle">Come fast to join our team — limited spots available. Tap anywhere to get started.</p>
-      <a
-        id="whatsapp-link"
-        class="whatsapp-btn"
-        href="/go"
-        rel="noopener noreferrer"
-        aria-label="Contact Now"
-      >
-        <svg class="whatsapp-icon" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16.004 2.667C8.64 2.667 2.667 8.64 2.667 16c0 2.347.614 4.64 1.773 6.667L2.667 29.333l6.84-1.746A13.27 13.27 0 0 0 16.004 29.333C23.36 29.333 29.333 23.36 29.333 16S23.36 2.667 16.004 2.667zm7.773 18.88c-.32.907-1.88 1.733-2.613 1.84-.667.107-1.507.147-2.44-.147-.56-.173-1.28-.413-2.2-.813-3.867-1.667-6.387-5.56-6.587-5.827-.187-.267-1.573-2.093-1.573-3.987 0-1.893.987-2.827 1.333-3.213.347-.387.76-.48 1.013-.48.253 0 .507 0 .733.013.24.013.56-.093.88.667.32.773 1.093 2.667 1.187 2.867.093.2.16.44.027.707-.133.267-.2.44-.387.667-.187.227-.4.507-.573.68-.187.187-.387.387-.16.76.227.387.987 1.627 2.12 2.64 1.453 1.293 2.68 1.693 3.067 1.88.387.187.613.16.84-.093.227-.267.96-1.12 1.213-1.507.253-.387.507-.32.853-.187.347.133 2.227 1.053 2.6 1.24.387.187.64.28.733.44.093.16.093.92-.227 1.827z" />
-        </svg>
-        <span>Contact Now</span>
-      </a>
+  <div class="page-shell">
+    <main class="job-card">
+      <div class="company-row">
+        <span class="company-name">JoinMe Today Staffing</span>
+        <span class="hire-badge">Now Hiring</span>
+      </div>
+
+      <h1 class="job-title">Customer Support &amp; Online Operations Representative</h1>
+      <p class="job-summary">
+        JoinMe Today Staffing is hiring motivated team members to handle client inquiries, order coordination, and daily online support tasks. Paid training is provided during onboarding.
+      </p>
+
+      <div class="details-grid">
+        <div class="detail-box">
+          <span class="detail-label">Location &amp; Schedule</span>
+          <span class="detail-value">Remote — Part-Time or Full-Time</span>
+        </div>
+        <div class="detail-box">
+          <span class="detail-label">Compensation</span>
+          <span class="detail-value">Competitive Hourly Pay (Paid Weekly)</span>
+        </div>
+      </div>
+
+      <h2 class="section-heading">Basic Requirements</h2>
+      <ul class="req-list">
+        <li>18 years of age or older with a reliable internet connection and smartphone or computer</li>
+        <li>Clear written communication skills in English</li>
+        <li>Dependable, detail-oriented, and able to follow standard operating procedures</li>
+      </ul>
+
+      <div class="cta-wrap">
+        <a
+          id="whatsapp-link"
+          class="whatsapp-btn"
+          href="__LIVE_WA_URL__"
+          rel="noopener noreferrer"
+          aria-label="Contact Now on WhatsApp"
+        >
+          <svg class="whatsapp-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16.004 2.667C8.64 2.667 2.667 8.64 2.667 16c0 2.347.614 4.64 1.773 6.667L2.667 29.333l6.84-1.746A13.27 13.27 0 0 0 16.004 29.333C23.36 29.333 29.333 23.36 29.333 16S23.36 2.667 16.004 2.667zm7.773 18.88c-.32.907-1.88 1.733-2.613 1.84-.667.107-1.507.147-2.44-.147-.56-.173-1.28-.413-2.2-.813-3.867-1.667-6.387-5.56-6.587-5.827-.187-.267-1.573-2.093-1.573-3.987 0-1.893.987-2.827 1.333-3.213.347-.387.76-.48 1.013-.48.253 0 .507 0 .733.013.24.013.56-.093.88.667.32.773 1.093 2.667 1.187 2.867.093.2.16.44.027.707-.133.267-.2.44-.387.667-.187.227-.4.507-.573.68-.187.187-.387.387-.16.76.227.387.987 1.627 2.12 2.64 1.453 1.293 2.68 1.693 3.067 1.88.387.187.613.16.84-.093.227-.267.96-1.12 1.213-1.507.253-.387.507-.32.853-.187.347.133 2.227 1.053 2.6 1.24.387.187.64.28.733.44.093.16.093.92-.227 1.827z" />
+          </svg>
+          <span>Contact Now</span>
+        </a>
+        <p class="cta-note">Clicking Contact Now opens a direct WhatsApp chat with our hiring team.</p>
+      </div>
     </main>
+
+    <footer class="site-footer">
+      <div class="footer-links">
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms of Service</a>
+        <a href="mailto:support@joinmetoday.shop">support@joinmetoday.shop</a>
+      </div>
+      <div>
+        &copy; 2026 JoinMe Today Staffing &middot; Equal Opportunity Employer &middot; invite.joinmetoday.shop
+      </div>
+    </footer>
   </div>
 
   <script>
@@ -322,26 +489,72 @@
       "use strict";
 
       // =========================================================
-      // LIVE ON-CLICK WHATSAPP REDIRECT (/go -> Worker -> Google Sheet)
-      // Clicking anywhere on the page redirects to /go with a fresh cache-buster.
-      // No automatic redirect — only redirects when the visitor clicks.
+      // EXPLICIT BUTTON-ONLY DIRECT WHATSAPP NAVIGATION (Ad-Safe)
+      // No tap-anywhere listener and no /go 302 redirect.
+      // Only triggers when the user clicks #whatsapp-link.
       // =========================================================
+      var PERMANENT_MESSAGE = "Can I get more info on this?";
       var whatsappLink = document.getElementById("whatsapp-link");
+      var liveWaUrl = whatsappLink && whatsappLink.href && whatsappLink.href.indexOf("https://wa.me/") === 0
+        ? whatsappLink.href
+        : "https://wa.me/923553810140?text=" + encodeURIComponent(PERMANENT_MESSAGE);
+      var navigating = false;
 
-      function goToWhatsApp() {
-        window.location.href = "/go?t=" + Date.now();
+      function buildDirectWaUrl(phoneNumber) {
+        var digits = String(phoneNumber || "").replace(/\D/g, "");
+        if (!digits) return liveWaUrl;
+        return "https://wa.me/" + digits + "?text=" + encodeURIComponent(PERMANENT_MESSAGE);
       }
 
-      if (whatsappLink) {
-        whatsappLink.addEventListener("click", function (event) {
-          event.stopPropagation();
-          whatsappLink.href = "/go?t=" + Date.now();
+      function fetchLatestWaUrl(timeoutMs) {
+        return new Promise(function (resolve) {
+          var settled = false;
+          var timer = window.setTimeout(function () {
+            if (!settled) {
+              settled = true;
+              resolve(liveWaUrl);
+            }
+          }, timeoutMs || 1200);
+
+          fetch("/api/config?t=" + Date.now(), { cache: "no-store" })
+            .then(function (res) {
+              if (!res.ok) throw new Error("config error");
+              return res.json();
+            })
+            .then(function (data) {
+              if (data && data.phoneNumber) {
+                liveWaUrl = buildDirectWaUrl(data.phoneNumber);
+                if (whatsappLink) whatsappLink.href = liveWaUrl;
+              }
+              if (!settled) {
+                settled = true;
+                window.clearTimeout(timer);
+                resolve(liveWaUrl);
+              }
+            })
+            .catch(function () {
+              if (!settled) {
+                settled = true;
+                window.clearTimeout(timer);
+                resolve(liveWaUrl);
+              }
+            });
         });
       }
 
-      document.addEventListener("click", function () {
-        goToWhatsApp();
-      });
+      // Keep button href synced with latest Google Sheet number on load
+      fetchLatestWaUrl(2500);
+
+      if (whatsappLink) {
+        whatsappLink.addEventListener("click", function (event) {
+          event.preventDefault();
+          if (navigating) return;
+          navigating = true;
+          fetchLatestWaUrl(1200).then(function (targetUrl) {
+            window.location.href = targetUrl;
+          });
+        });
+      }
 
       // =========================================================
       // INTERACTIVE GOOEY GRADIENT BLOB
