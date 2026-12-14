@@ -123,20 +123,6 @@ export default {
       return new Response("ok", { status: 200 });
     }
 
-    // Live server-side WhatsApp redirect: always fetches latest number from Google Sheet + permanent message
-    if (url.pathname === "/go" || url.pathname === "/whatsapp") {
-      const cfg = await readConfig(env);
-      const num = String(cfg.phoneNumber || "").replace(/\D/g, "");
-      const target = `https://wa.me/${num}?text=${encodeURIComponent(PERMANENT_MESSAGE)}`;
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: target,
-          "Cache-Control": "no-store, no-cache, must-revalidate",
-        },
-      });
-    }
-
     if (request.method === "OPTIONS" && url.pathname === "/api/config") {
       return jsonResponse({ ok: true }, 204);
     }
@@ -197,8 +183,21 @@ export default {
       return jsonResponse({ ok: false, error: "Method not allowed." }, 405);
     }
 
-    // Serve static landing page assets
+    // Serve static landing page assets (inject live direct wa.me link into index.html with HTTP 200, zero redirects)
     if (env.ASSETS) {
+      if (url.pathname === "/" || url.pathname === "/index.html") {
+        const [assetRes, cfg] = await Promise.all([env.ASSETS.fetch(request), readConfig(env)]);
+        const num = String(cfg.phoneNumber || DEFAULT_CONFIG.phoneNumber).replace(/\D/g, "");
+        const directWaUrl = `https://wa.me/${num}?text=${encodeURIComponent(PERMANENT_MESSAGE)}`;
+        const html = (await assetRes.text()).replace(/__LIVE_WA_URL__/g, directWaUrl);
+        return new Response(html, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
       return env.ASSETS.fetch(request);
     }
     return new Response("Not Found", { status: 404 });
