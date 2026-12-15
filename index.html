@@ -205,17 +205,71 @@
       color: #b3f0ff;
     }
 
+    @keyframes badgeShine {
+      0% { transform: translateX(-140%) skewX(-24deg); }
+      45%, 100% { transform: translateX(240%) skewX(-24deg); }
+    }
+
+    @keyframes badgeGlow {
+      0%, 100% {
+        box-shadow: 0 0 10px rgba(179, 240, 255, 0.25), 0 0 22px rgba(37, 211, 102, 0.2);
+        border-color: rgba(179, 240, 255, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 18px rgba(179, 240, 255, 0.65), 0 0 32px rgba(37, 211, 102, 0.45);
+        border-color: rgba(179, 240, 255, 0.9);
+      }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
     .hire-badge {
-      display: inline-block;
-      padding: 4px 12px;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
       border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(179, 240, 255, 0.55);
+      background: linear-gradient(135deg, rgba(41, 133, 250, 0.28), rgba(37, 211, 102, 0.22));
       color: #ffffff;
       font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
+      font-weight: 700;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
+      overflow: hidden;
+      animation: badgeGlow 2.4s ease-in-out infinite;
+    }
+
+    .hire-badge::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #25D366;
+      box-shadow: 0 0 8px #25D366;
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+
+    .hire-badge::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 45%;
+      height: 100%;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.65) 50%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      transform: translateX(-140%) skewX(-24deg);
+      animation: badgeShine 2.6s ease-in-out infinite;
+      pointer-events: none;
     }
 
     .job-title {
@@ -393,7 +447,8 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .g1, .g2, .g3, .g4, .g5 {
+      .g1, .g2, .g3, .g4, .g5,
+      .hire-badge, .hire-badge::before, .hire-badge::after {
         animation: none;
       }
       .whatsapp-btn {
@@ -444,7 +499,7 @@
         </div>
         <div class="detail-box">
           <span class="detail-label">Compensation</span>
-          <span class="detail-value">Competitive Hourly Pay (Paid Weekly)</span>
+          <span class="detail-value">Competitive Hourly Pay (Paid Daily)</span>
         </div>
       </div>
 
