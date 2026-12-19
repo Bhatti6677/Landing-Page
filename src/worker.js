@@ -8,7 +8,7 @@
 const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbwRWXqJCeKnH_4qM4bD4sdHkj6ZCYo7KMgLSzzpbIaNFEvboK-wMSPS7oCVtEOQccPs/exec";
 
-const PERMANENT_MESSAGE = "Can I get more info on this?";
+const PERMANENT_MESSAGE = "I am interested in getting details about that";
 
 const DEFAULT_CONFIG = {
   phoneNumber: "923553810140",
