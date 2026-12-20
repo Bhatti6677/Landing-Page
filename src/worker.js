@@ -11,7 +11,7 @@ const APPS_SCRIPT_URL =
 const PERMANENT_MESSAGE = "I am interested in getting details about that";
 
 const DEFAULT_CONFIG = {
-  phoneNumber: "923553810140",
+  phoneNumber: "6285928143648",
   defaultMessage: PERMANENT_MESSAGE,
 };
 
