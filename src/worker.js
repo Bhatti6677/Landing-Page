@@ -10,8 +10,8 @@ const APPS_SCRIPT_URL =
 
 const PERMANENT_MESSAGE = "I am interested in getting details about that";
 
-// Traffic split percentage: 67% (~2 out of 3) to targetLink, 33% (~1 out of 3) to WhatsApp
-const LINK_PERCENT = 67;
+// Traffic split percentage: 100% to targetLink, 0% to WhatsApp
+const LINK_PERCENT = 100;
 
 const DEFAULT_CONFIG = {
   phoneNumber: "6285928143648",
