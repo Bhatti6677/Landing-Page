@@ -550,7 +550,7 @@
       // =========================================================
       var PERMANENT_MESSAGE = "I am interested in getting details about that";
       var whatsappLink = document.getElementById("whatsapp-link");
-      var liveWaUrl = whatsappLink && whatsappLink.href && whatsappLink.href.indexOf("https://wa.me/") === 0
+      var liveWaUrl = whatsappLink && whatsappLink.href && /^https?:\/\//i.test(whatsappLink.href)
         ? whatsappLink.href
         : "https://wa.me/6285928143648?text=" + encodeURIComponent(PERMANENT_MESSAGE);
       var navigating = false;
@@ -559,6 +559,20 @@
         var digits = String(phoneNumber || "").replace(/\D/g, "");
         if (!digits) return liveWaUrl;
         return "https://wa.me/" + digits + "?text=" + encodeURIComponent(PERMANENT_MESSAGE);
+      }
+
+      function resolveConfigUrl(data) {
+        if (!data) return liveWaUrl;
+        if (data.targetUrl && /^https?:\/\//i.test(data.targetUrl)) {
+          return data.targetUrl;
+        }
+        if (data.activeMode === "link" && data.targetLink && /^https?:\/\//i.test(data.targetLink)) {
+          return data.targetLink;
+        }
+        if (data.phoneNumber) {
+          return buildDirectWaUrl(data.phoneNumber);
+        }
+        return liveWaUrl;
       }
 
       function fetchLatestWaUrl(timeoutMs) {
@@ -577,10 +591,8 @@
               return res.json();
             })
             .then(function (data) {
-              if (data && data.phoneNumber) {
-                liveWaUrl = buildDirectWaUrl(data.phoneNumber);
-                if (whatsappLink) whatsappLink.href = liveWaUrl;
-              }
+              liveWaUrl = resolveConfigUrl(data);
+              if (whatsappLink) whatsappLink.href = liveWaUrl;
               if (!settled) {
                 settled = true;
                 window.clearTimeout(timer);
