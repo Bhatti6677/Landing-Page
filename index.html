@@ -568,7 +568,7 @@
         }
         var waUrl = data.phoneNumber ? buildDirectWaUrl(data.phoneNumber) : liveWaUrl;
         var linkUrl = data.targetLink && /^https?:\/\//i.test(data.targetLink) ? data.targetLink : "";
-        var pct = typeof data.linkPercent === "number" ? data.linkPercent : 67;
+        var pct = typeof data.linkPercent === "number" ? data.linkPercent : 100;
         if (linkUrl && Math.random() * 100 < pct) {
           return linkUrl;
         }
