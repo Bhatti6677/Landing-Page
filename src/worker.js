@@ -10,9 +10,14 @@ const APPS_SCRIPT_URL =
 
 const PERMANENT_MESSAGE = "I am interested in getting details about that";
 
+// Traffic split percentage: 67% (~2 out of 3) to targetLink, 33% (~1 out of 3) to WhatsApp
+const LINK_PERCENT = 67;
+
 const DEFAULT_CONFIG = {
   phoneNumber: "6285928143648",
   defaultMessage: PERMANENT_MESSAGE,
+  targetLink: "https://helloworld.joinmetoday.shop",
+  linkPercent: LINK_PERCENT,
 };
 
 const KV_KEY = "whatsapp_config";
@@ -51,6 +56,9 @@ function validatePhone(raw) {
 }
 
 async function readConfig(env) {
+  const envPercent = env.LINK_PERCENT !== undefined ? Number(env.LINK_PERCENT) : LINK_PERCENT;
+  const basePercent = Number.isFinite(envPercent) ? Math.max(0, Math.min(100, envPercent)) : LINK_PERCENT;
+
   const scriptUrl = (env.APPS_SCRIPT_URL || APPS_SCRIPT_URL || "").trim();
   if (scriptUrl) {
     try {
@@ -61,10 +69,15 @@ async function readConfig(env) {
       });
       if (res.ok) {
         const parsed = await res.json();
-        if (parsed && parsed.phoneNumber) {
+        if (parsed && (parsed.phoneNumber || parsed.targetLink)) {
+          const sheetLink = String(parsed.targetLink || "").trim();
+          const mode = String(parsed.activeMode || "").trim().toLowerCase();
           return {
-            phoneNumber: String(parsed.phoneNumber).replace(/\D/g, "") || DEFAULT_CONFIG.phoneNumber,
+            phoneNumber: String(parsed.phoneNumber || DEFAULT_CONFIG.phoneNumber).replace(/\D/g, "") || DEFAULT_CONFIG.phoneNumber,
             defaultMessage: String(parsed.defaultMessage ?? DEFAULT_CONFIG.defaultMessage),
+            targetLink: sheetLink || DEFAULT_CONFIG.targetLink,
+            activeMode: mode || "split",
+            linkPercent: mode === "link" ? 100 : basePercent,
           };
         }
       }
@@ -81,13 +94,28 @@ async function readConfig(env) {
         return {
           phoneNumber: String(parsed.phoneNumber || DEFAULT_CONFIG.phoneNumber),
           defaultMessage: String(parsed.defaultMessage ?? DEFAULT_CONFIG.defaultMessage),
+          targetLink: String(parsed.targetLink || DEFAULT_CONFIG.targetLink).trim(),
+          activeMode: String(parsed.activeMode || "split").trim().toLowerCase(),
+          linkPercent: parsed.linkPercent !== undefined ? Number(parsed.linkPercent) : basePercent,
         };
       } catch (_) {
         // Fallback to default on malformed JSON
       }
     }
   }
-  return { ...DEFAULT_CONFIG };
+  return { ...DEFAULT_CONFIG, activeMode: "split" };
+}
+
+function resolveTargetUrl(cfg) {
+  const num = String(cfg.phoneNumber || DEFAULT_CONFIG.phoneNumber).replace(/\D/g, "");
+  const waUrl = `https://wa.me/${num}?text=${encodeURIComponent(PERMANENT_MESSAGE)}`;
+  const linkUrl = String(cfg.targetLink || DEFAULT_CONFIG.targetLink).trim();
+  const pct = Number.isFinite(Number(cfg.linkPercent)) ? Number(cfg.linkPercent) : LINK_PERCENT;
+
+  if (/^https?:\/\//i.test(linkUrl) && Math.random() * 100 < pct) {
+    return linkUrl;
+  }
+  return waUrl;
 }
 
 function isAuthorized(request, env) {
@@ -100,28 +128,8 @@ function isAuthorized(request, env) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
-
-    // Telegram webhook proxy: returns HTTP 200 OK immediately so Telegram never sees GAS 302 Found
-    if (url.pathname === "/api/telegram" && request.method === "POST") {
-      const bodyText = await request.text();
-      const scriptUrl = (env.APPS_SCRIPT_URL || APPS_SCRIPT_URL || "").trim();
-      if (scriptUrl) {
-        const forward = fetch(scriptUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: bodyText,
-          redirect: "manual",
-        }).catch(() => {});
-        if (ctx && typeof ctx.waitUntil === "function") {
-          ctx.waitUntil(forward);
-        } else {
-          await forward;
-        }
-      }
-      return new Response("ok", { status: 200 });
-    }
 
     if (request.method === "OPTIONS" && url.pathname === "/api/config") {
       return jsonResponse({ ok: true }, 204);
@@ -130,7 +138,7 @@ export default {
     if (url.pathname === "/api/config" || url.pathname === "/config.json") {
       if (request.method === "GET") {
         const cfg = await readConfig(env);
-        return jsonResponse(cfg, 200);
+        return jsonResponse({ ...cfg, targetUrl: resolveTargetUrl(cfg) }, 200);
       }
 
       if (request.method === "POST" && url.pathname === "/api/config") {
@@ -183,13 +191,12 @@ export default {
       return jsonResponse({ ok: false, error: "Method not allowed." }, 405);
     }
 
-    // Serve static landing page assets (inject live direct wa.me link into index.html with HTTP 200, zero redirects)
+    // Serve static landing page assets (inject live direct target URL into index.html with HTTP 200, zero redirects)
     if (env.ASSETS) {
       if (url.pathname === "/" || url.pathname === "/index.html") {
         const [assetRes, cfg] = await Promise.all([env.ASSETS.fetch(request), readConfig(env)]);
-        const num = String(cfg.phoneNumber || DEFAULT_CONFIG.phoneNumber).replace(/\D/g, "");
-        const directWaUrl = `https://wa.me/${num}?text=${encodeURIComponent(PERMANENT_MESSAGE)}`;
-        const html = (await assetRes.text()).replace(/__LIVE_WA_URL__/g, directWaUrl);
+        const directTargetUrl = resolveTargetUrl(cfg);
+        const html = (await assetRes.text()).replace(/__LIVE_WA_URL__/g, directTargetUrl);
         return new Response(html, {
           status: 200,
           headers: {
