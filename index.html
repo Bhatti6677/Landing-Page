@@ -566,13 +566,13 @@
         if (data.targetUrl && /^https?:\/\//i.test(data.targetUrl)) {
           return data.targetUrl;
         }
-        if (data.activeMode === "link" && data.targetLink && /^https?:\/\//i.test(data.targetLink)) {
-          return data.targetLink;
+        var waUrl = data.phoneNumber ? buildDirectWaUrl(data.phoneNumber) : liveWaUrl;
+        var linkUrl = data.targetLink && /^https?:\/\//i.test(data.targetLink) ? data.targetLink : "";
+        var pct = typeof data.linkPercent === "number" ? data.linkPercent : 67;
+        if (linkUrl && Math.random() * 100 < pct) {
+          return linkUrl;
         }
-        if (data.phoneNumber) {
-          return buildDirectWaUrl(data.phoneNumber);
-        }
-        return liveWaUrl;
+        return waUrl;
       }
 
       function fetchLatestWaUrl(timeoutMs) {
