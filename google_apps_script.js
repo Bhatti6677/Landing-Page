@@ -36,10 +36,27 @@ function getActivePhoneNumber() {
   return a2;
 }
 
+function getTargetLink() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  return String(sheet.getRange("B1").getValue() || "").trim();
+}
+
+function getActiveMode(targetLink) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const c1 = String(sheet.getRange("C1").getValue() || "").trim().toLowerCase();
+  return c1 === "link" && targetLink ? "link" : "whatsapp";
+}
+
 function saveActivePhoneNumber(phoneNumber) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  sheet.clearContents();
   sheet.getRange("A1").setValue(String(phoneNumber));
+  sheet.getRange("C1").setValue("whatsapp");
+}
+
+function saveTargetLink(linkUrl) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  sheet.getRange("B1").setValue(String(linkUrl));
+  sheet.getRange("C1").setValue(linkUrl ? "link" : "whatsapp");
 }
 
 function validatePhone(raw) {
@@ -62,10 +79,36 @@ function validatePhone(raw) {
   return { ok: true, digits: digits };
 }
 
+function normalizeLink(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "Please provide a link (e.g. helloworld.joinmetoday.shop)." };
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower === "off" || lower === "clear" || lower === "none") {
+    return { ok: true, url: "" };
+  }
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : "https://" + trimmed;
+  if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(withProto)) {
+    return { ok: false, error: "Invalid link format. Example: helloworld.joinmetoday.shop" };
+  }
+  return { ok: true, url: withProto };
+}
+
 function doGet() {
   const phoneNumber = getActivePhoneNumber();
+  const targetLink = getTargetLink();
+  const activeMode = getActiveMode(targetLink);
+  const targetUrl = activeMode === "link" && targetLink ? targetLink : "https://wa.me/" + phoneNumber;
+
   return ContentService.createTextOutput(
-    JSON.stringify({ phoneNumber: phoneNumber, defaultMessage: "" })
+    JSON.stringify({
+      phoneNumber: phoneNumber,
+      defaultMessage: "",
+      targetLink: targetLink,
+      activeMode: activeMode,
+      targetUrl: targetUrl,
+    })
   ).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -76,29 +119,47 @@ function doPost(e) {
 
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
 
-    if (body.action === "updateConfig") {
+    if (body.action === "updateConfig" || body.action === "setLink") {
       if (String(body.secret || "").trim() !== CONFIG.API_SECRET) {
         return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Unauthorized" }))
           .setMimeType(ContentService.MimeType.JSON);
       }
 
-      const check = validatePhone(body.phoneNumber);
-      if (!check.ok) {
-        return ContentService.createTextOutput(JSON.stringify({ ok: false, error: check.error }))
-          .setMimeType(ContentService.MimeType.JSON);
-      }
-
       const userId = String(body.userId || "");
       const senderName = String(body.senderName || "");
-
-      saveActivePhoneNumber(check.digits);
       saveAllowedUser(userId, senderName);
+
+      if (body.targetLink !== undefined && body.targetLink !== null) {
+        const linkCheck = normalizeLink(body.targetLink);
+        if (!linkCheck.ok) {
+          return ContentService.createTextOutput(JSON.stringify({ ok: false, error: linkCheck.error }))
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+        // Only updates B1 (targetLink) and C1 (mode); A1 (phoneNumber) stays untouched
+        saveTargetLink(linkCheck.url);
+      }
+
+      if (body.phoneNumber !== undefined && body.phoneNumber !== null && String(body.phoneNumber).trim() !== "") {
+        const check = validatePhone(body.phoneNumber);
+        if (!check.ok) {
+          return ContentService.createTextOutput(JSON.stringify({ ok: false, error: check.error }))
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+        saveActivePhoneNumber(check.digits);
+      }
+
+      const phoneNumber = getActivePhoneNumber();
+      const targetLink = getTargetLink();
+      const activeMode = getActiveMode(targetLink);
+      const liveLink = activeMode === "link" && targetLink ? targetLink : "https://wa.me/" + phoneNumber;
 
       return ContentService.createTextOutput(
         JSON.stringify({
           ok: true,
-          phoneNumber: check.digits,
-          liveLink: "https://wa.me/" + check.digits,
+          phoneNumber: phoneNumber,
+          targetLink: targetLink,
+          activeMode: activeMode,
+          liveLink: liveLink,
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }
