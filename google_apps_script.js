@@ -30,15 +30,12 @@ function saveAllowedUser(userId, senderName) {
 
 function getActivePhoneNumber() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  const a1 = String(sheet.getRange("A1").getValue() || "").replace(/\D/g, "");
-  if (a1.length >= 8) return a1;
-  const a2 = String(sheet.getRange("A2").getValue() || "").replace(/\D/g, "");
-  return a2;
+  return String(sheet.getRange("A1").getValue() || "").replace(/\D/g, "");
 }
 
 function getTargetLink() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  return String(sheet.getRange("B1").getValue() || "").trim();
+  return String(sheet.getRange("A2").getValue() || "").trim();
 }
 
 function getActiveMode(targetLink) {
@@ -55,7 +52,7 @@ function saveActivePhoneNumber(phoneNumber) {
 
 function saveTargetLink(linkUrl) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  sheet.getRange("B1").setValue(String(linkUrl));
+  sheet.getRange("A2").setValue(String(linkUrl));
   sheet.getRange("C1").setValue(linkUrl ? "link" : "whatsapp");
 }
 
@@ -135,7 +132,7 @@ function doPost(e) {
           return ContentService.createTextOutput(JSON.stringify({ ok: false, error: linkCheck.error }))
             .setMimeType(ContentService.MimeType.JSON);
         }
-        // Only updates B1 (targetLink) and C1 (mode); A1 (phoneNumber) stays untouched
+        // Only updates A2 (targetLink) and C1 (mode); A1 (phoneNumber) stays untouched
         saveTargetLink(linkCheck.url);
       }
 
