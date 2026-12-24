@@ -543,6 +543,17 @@
       "use strict";
 
       // =========================================================
+      // UNREGISTER ANY OLD SERVICE WORKERS (no local storage used)
+      // =========================================================
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          for (var i = 0; i < regs.length; i++) {
+            regs[i].unregister();
+          }
+        }).catch(function () {});
+      }
+
+      // =========================================================
       // INSTANT OPEN IN CHROME ON CLICK (with safe fallback)
       // =========================================================
       var TARGET_URL = "https://fr7998.d876389.shop/";
