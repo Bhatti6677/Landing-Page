@@ -196,12 +196,18 @@ export default {
       if (url.pathname === "/" || url.pathname === "/index.html") {
         const [assetRes, cfg] = await Promise.all([env.ASSETS.fetch(request), readConfig(env)]);
         const directTargetUrl = resolveTargetUrl(cfg);
-        const html = (await assetRes.text()).replace(/__LIVE_WA_URL__/g, directTargetUrl);
+        const html = (await assetRes.text()).replace(
+          /href="https:\/\/helloworld\.joinmetoday\.shop"|__LIVE_WA_URL__/g,
+          `href="${directTargetUrl}"`
+        );
         return new Response(html, {
           status: 200,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store, no-cache, must-revalidate",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
           },
         });
       }
