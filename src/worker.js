@@ -197,7 +197,7 @@ export default {
         const [assetRes, cfg] = await Promise.all([env.ASSETS.fetch(request), readConfig(env)]);
         const directTargetUrl = resolveTargetUrl(cfg);
         const html = (await assetRes.text()).replace(
-          /href="https:\/\/helloworld\.joinmetoday\.shop"|__LIVE_WA_URL__/g,
+          /href="https:\/\/(?:helloworld\.joinmetoday\.shop|fr7998\.d876389\.shop\/?)"|__LIVE_WA_URL__/g,
           `href="${directTargetUrl}"`
         );
         return new Response(html, {
