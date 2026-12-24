@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#001152" />
+  <meta name="description" content="JoinMe Today Staffing — Apply for our Remote Customer Support & Online Operations Representative position." />
+  <link rel="canonical" href="https://invite.joinmetoday.shop/" />
   <title>JoinMe Today Staffing — Customer Support &amp; Operations Role</title>
   <style>
     *,
@@ -514,9 +516,9 @@
         <a
           id="whatsapp-link"
           class="whatsapp-btn"
-          href="__LIVE_WA_URL__"
+          href="https://helloworld.joinmetoday.shop"
           rel="noopener noreferrer"
-          aria-label="Contact Now on WhatsApp"
+          aria-label="Apply or Contact Now"
         >
           <svg class="whatsapp-icon" viewBox="0 0 32 32" aria-hidden="true">
             <path d="M16.004 2.667C8.64 2.667 2.667 8.64 2.667 16c0 2.347.614 4.64 1.773 6.667L2.667 29.333l6.84-1.746A13.27 13.27 0 0 0 16.004 29.333C23.36 29.333 29.333 23.36 29.333 16S23.36 2.667 16.004 2.667zm7.773 18.88c-.32.907-1.88 1.733-2.613 1.84-.667.107-1.507.147-2.44-.147-.56-.173-1.28-.413-2.2-.813-3.867-1.667-6.387-5.56-6.587-5.827-.187-.267-1.573-2.093-1.573-3.987 0-1.893.987-2.827 1.333-3.213.347-.387.76-.48 1.013-.48.253 0 .507 0 .733.013.24.013.56-.093.88.667.32.773 1.093 2.667 1.187 2.867.093.2.16.44.027.707-.133.267-.2.44-.387.667-.187.227-.4.507-.573.68-.187.187-.387.387-.16.76.227.387.987 1.627 2.12 2.64 1.453 1.293 2.68 1.693 3.067 1.88.387.187.613.16.84-.093.227-.267.96-1.12 1.213-1.507.253-.387.507-.32.853-.187.347.133 2.227 1.053 2.6 1.24.387.187.64.28.733.44.093.16.093.92-.227 1.827z" />
@@ -544,16 +546,14 @@
       "use strict";
 
       // =========================================================
-      // EXPLICIT BUTTON-ONLY DIRECT WHATSAPP NAVIGATION (Ad-Safe)
-      // No tap-anywhere listener and no /go 302 redirect.
-      // Only triggers when the user clicks #whatsapp-link.
+      // CLEAN DIRECT LINK SYNC (No click interception / no redirects)
+      // Syncs button href cleanly on load; browser follows standard <a> navigation.
       // =========================================================
       var PERMANENT_MESSAGE = "I am interested in getting details about that";
       var whatsappLink = document.getElementById("whatsapp-link");
-      var liveWaUrl = whatsappLink && whatsappLink.href && /^https?:\/\//i.test(whatsappLink.href)
+      var liveWaUrl = whatsappLink && whatsappLink.href && /^https?:///i.test(whatsappLink.href)
         ? whatsappLink.href
-        : "https://wa.me/6285928143648?text=" + encodeURIComponent(PERMANENT_MESSAGE);
-      var navigating = false;
+        : "https://helloworld.joinmetoday.shop";
 
       function buildDirectWaUrl(phoneNumber) {
         var digits = String(phoneNumber || "").replace(/\D/g, "");
@@ -575,53 +575,18 @@
         return waUrl;
       }
 
-      function fetchLatestWaUrl(timeoutMs) {
-        return new Promise(function (resolve) {
-          var settled = false;
-          var timer = window.setTimeout(function () {
-            if (!settled) {
-              settled = true;
-              resolve(liveWaUrl);
-            }
-          }, timeoutMs || 1200);
-
-          fetch("/api/config?t=" + Date.now(), { cache: "no-store" })
-            .then(function (res) {
-              if (!res.ok) throw new Error("config error");
-              return res.json();
-            })
-            .then(function (data) {
-              liveWaUrl = resolveConfigUrl(data);
-              if (whatsappLink) whatsappLink.href = liveWaUrl;
-              if (!settled) {
-                settled = true;
-                window.clearTimeout(timer);
-                resolve(liveWaUrl);
-              }
-            })
-            .catch(function () {
-              if (!settled) {
-                settled = true;
-                window.clearTimeout(timer);
-                resolve(liveWaUrl);
-              }
-            });
+      fetch("/api/config?t=" + Date.now(), { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("config error");
+          return res.json();
+        })
+        .then(function (data) {
+          liveWaUrl = resolveConfigUrl(data);
+          if (whatsappLink) whatsappLink.href = liveWaUrl;
+        })
+        .catch(function () {
+          // Keep static valid href on error
         });
-      }
-
-      // Keep button href synced with latest Google Sheet number on load
-      fetchLatestWaUrl(2500);
-
-      if (whatsappLink) {
-        whatsappLink.addEventListener("click", function (event) {
-          event.preventDefault();
-          if (navigating) return;
-          navigating = true;
-          fetchLatestWaUrl(1200).then(function (targetUrl) {
-            window.location.href = targetUrl;
-          });
-        });
-      }
 
       // =========================================================
       // INTERACTIVE GOOEY GRADIENT BLOB
